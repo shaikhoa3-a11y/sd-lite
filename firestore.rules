@@ -91,6 +91,8 @@ service cloud.firestore {
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid is string
         && request.resource.data.toUid != request.auth.uid
+        && !exists(/databases/$(database)/documents/blocks/$(request.auth.uid + '_' + request.resource.data.toUid))
+        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.toUid + '_' + request.auth.uid))
         && request.resource.data.status == 'pending';
       allow update: if signedIn()
         && resource.data.toUid == request.auth.uid
@@ -120,7 +122,9 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.followerId == request.auth.uid
         && request.resource.data.followingId is string
-        && request.resource.data.followingId != request.auth.uid;
+        && request.resource.data.followingId != request.auth.uid
+        && !exists(/databases/$(database)/documents/blocks/$(request.auth.uid + '_' + request.resource.data.followingId))
+        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.followingId + '_' + request.auth.uid));
       allow update: if false;
       allow delete: if signedIn() && resource.data.followerId == request.auth.uid;
     }
