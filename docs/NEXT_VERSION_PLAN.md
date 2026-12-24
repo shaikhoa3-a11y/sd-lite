@@ -1,4 +1,4 @@
-# SD Lite — Next Consolidated Version Plan
+# ZUNO — Consolidated Launch Plan
 
 Target app version: 0.2.0 (release number to be assigned when implementation is complete)
 
