@@ -178,6 +178,26 @@ class MainPage extends StatefulWidget {
   State<MainPage> createState() => _MainPageState();
 }
 class _MainPageState extends State<MainPage> {
+  @override
+  void initState() {
+    super.initState();
+    _ensureUserProfile();
+  }
+
+  Future<void> _ensureUserProfile() async {
+    try {
+      final ref = FirebaseFirestore.instance.collection('users').doc(widget.uid);
+      await ref.set({
+        'uid': widget.uid,
+        'displayName': widget.user,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // Profile sync can be retried on the next app launch.
+    }
+  }
+
+
   int tab = 0;
   final stories = ['قصتك','محمد','سارة','أحمد','مريم','خالد'];
   Future<void> addPost() async {
@@ -204,7 +224,7 @@ class _MainPageState extends State<MainPage> {
   void info(String title, String body) => showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))])));
   @override
   Widget build(BuildContext context) {
-    final pages = [feed(), placeholder(Icons.people_alt_outlined, 'الأصدقاء', 'اقتراحات الأصدقاء ستظهر هنا بعد ربط الخادم.'), placeholder(Icons.chat_bubble_outline, 'الرسائل', 'إرسال واستقبال الرسائل يحتاج إلى تشغيل الخادم.'), placeholder(Icons.notifications_none, 'الإشعارات', 'ستظهر هنا إشعارات المتابعة والإعجابات والتعليقات بعد ربط الخادم.'), profile()];
+    final pages = [feed(), placeholder(Icons.people_alt_outlined, 'الأصدقاء', 'اقتراحات الأصدقاء ستظهر هنا بعد ربط الخادم.'), _messagesPage(), placeholder(Icons.notifications_none, 'الإشعارات', 'ستظهر هنا إشعارات المتابعة والإعجابات والتعليقات بعد ربط الخادم.'), profile()];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(elevation: 0, titleSpacing: 16, title: const Text('SD Lite', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
@@ -225,6 +245,46 @@ class _MainPageState extends State<MainPage> {
     ));
   }
   Widget _roundAction(IconData icon, VoidCallback action) => Padding(padding: const EdgeInsetsDirectional.only(start: 3), child: IconButton(style: IconButton.styleFrom(backgroundColor: pageBg), onPressed: action, icon: Icon(icon, size: 22)));
+  Widget _messagesPage() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: FirebaseFirestore.instance.collection('users').snapshots(),
+    builder: (context, snapshot) {
+      if (snapshot.hasError) return const Center(child: Text('تعذر تحميل قائمة المستخدمين.'));
+      if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+      final users = snapshot.data!.docs.where((d) => d.id != widget.uid).toList();
+      if (users.isEmpty) {
+        return const Center(child: Padding(
+          padding: EdgeInsets.all(28),
+          child: Text('ستظهر هنا المحادثات عندما ينضم مستخدمون آخرون إلى SD Lite.', textAlign: TextAlign.center),
+        ));
+      }
+      return ListView(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 18, 16, 8),
+            child: Text('الأشخاص على SD Lite', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          ),
+          for (final person in users)
+            ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person)),
+              title: Text((person.data()['displayName'] ?? 'مستخدم SD Lite').toString()),
+              subtitle: const Text('ابدأ محادثة'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => ChatPage(
+                    myUid: widget.uid,
+                    myName: widget.user,
+                    otherUid: person.id,
+                    otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
+                  ),
+                ));
+              },
+            ),
+        ],
+      );
+    },
+  );
+
   Widget feed() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
     stream: FirebaseFirestore.instance.collection('posts').orderBy('createdAt', descending: true).snapshots(),
     builder: (context, snapshot) {
