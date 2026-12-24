@@ -59,6 +59,23 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 - [ ] No paid Firebase plan or billing dependency is introduced.
 - [ ] Debug build succeeds, release build is checked, and APK is smoke-tested on Android.
 
+## Implementation notes for the consolidated build
+
+- The current app already contains text posts, edit/delete, public/private audience, reactions, comments/replies, text stories, friend requests, follow lists, search, text direct/group chats, and in-app notifications.
+- The consolidated work adds an owner-gated report moderation screen, soft-hiding reported posts, and a blocked-users screen with unblock support.
+- Admin membership is intentionally not self-service: Firestore rules recognize only a document at `admins/{userUid}`. The client cannot create or edit this collection. After signing in, copy the account UID from Profile and have the project owner create a document with that exact UID in Firestore Console. This is the trusted manual owner bootstrap; never create admin status from a normal client write.
+- The Firestore rules file in this repository must be published in Firebase Console before the moderation screen and tightened group-management rules can be used. No billing or Blaze upgrade is needed for this manual setup.
+- The current Android workflow runs `flutter analyze` before creating the debug APK. A successful CI build does not replace two-account functional testing or a production signing review.
+
+## Remaining release gates (do not mark complete prematurely)
+
+- English translations and a user-facing language selector are not yet implemented across the hard-coded Arabic UI.
+- Photo/video/avatar/cover uploads remain deferred; no media storage provider has been approved or integrated.
+- FCM push delivery is not enabled; current notifications are Firestore in-app records only.
+- Presence is based on app lifecycle events and is not guaranteed real-time.
+- Account suspension/deletion, custom moderator roles, and a full user moderation workflow require trusted server-side administration; the current dashboard reviews reports and can hide posts only.
+- A production keystore, signed release APK/AAB, privacy policy, Google Play data-safety disclosures, and device-based end-to-end testing are still required before public launch.
+
 ## Explicitly deferred unless a free provider is validated
 - Photo/video uploads for posts, stories, avatars, and cover images.
 - Push delivery guarantees that require additional backend infrastructure.
