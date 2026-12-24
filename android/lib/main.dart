@@ -1062,6 +1062,23 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           const Divider(height: 1),
           ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: widget.uid)))),
           const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.block_outlined), title: const Text('المستخدمون المحظورون'), subtitle: const Text('عرض قائمة الحظر وإلغاء الحظر'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BlockedUsersPage(uid: widget.uid)))),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.badge_outlined), title: const Text('معرّف حسابك'),
+            subtitle: Text(widget.uid, maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () async {
+              await Clipboard.setData(ClipboardData(text: widget.uid));
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ معرّف الحساب.')));
+            },
+          ),
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),
+            builder: (context, adminSnap) => adminSnap.data?.exists == true
+                ? ListTile(leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('لوحة إدارة ZUNO'), subtitle: const Text('مراجعة البلاغات وإدارة المحتوى'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminDashboardPage(uid: widget.uid))))
+                : const SizedBox.shrink(),
+          ),
+          const Divider(height: 1),
           ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () async {
             await _markOffline();
             await FirebaseAuth.instance.signOut();
@@ -1238,6 +1255,124 @@ class FollowListsPage extends StatelessWidget {
       ),
     ),
   ));
+}
+
+
+class BlockedUsersPage extends StatelessWidget {
+  const BlockedUsersPage({super.key, required this.uid});
+  final String uid;
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('المستخدمون المحظورون')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('blocks').where('blockerId', isEqualTo: uid).snapshots(),
+        builder: (context, blocks) {
+          if (blocks.hasError) return const Center(child: Text('تعذر تحميل قائمة الحظر.'));
+          if (!blocks.hasData) return const Center(child: CircularProgressIndicator());
+          final ids = blocks.data!.docs.map((d) => (d.data()['blockedId'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+          if (ids.isEmpty) return const Center(child: Text('لا يوجد مستخدمون محظورون.'));
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('users').snapshots(),
+            builder: (context, users) {
+              if (users.hasError) return const Center(child: Text('تعذر تحميل بيانات المستخدمين.'));
+              if (!users.hasData) return const Center(child: CircularProgressIndicator());
+              final byId = {for (final user in users.data!.docs) user.id: user};
+              return ListView(children: [
+                for (final id in ids)
+                  ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.person_off_outlined)),
+                    title: Text((byId[id]?.data()['displayName'] ?? 'مستخدم').toString()),
+                    subtitle: const Text('محظور من حسابك'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        try {
+                          await FirebaseFirestore.instance.collection('blocks').doc('\${uid}_\$id').delete();
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إلغاء الحظر.')));
+                        } catch (_) {
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إلغاء الحظر. حاول مجدداً.')));
+                        }
+                      },
+                      child: const Text('إلغاء الحظر'),
+                    ),
+                  ),
+              ]);
+            },
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class AdminDashboardPage extends StatelessWidget {
+  const AdminDashboardPage({super.key, required this.uid});
+  final String uid;
+  Future<void> _review(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> report, String status, {bool hidePost = false}) async {
+    final data = report.data();
+    try {
+      if (hidePost && data['targetType'] == 'post') {
+        await FirebaseFirestore.instance.collection('posts').doc(data['targetId'].toString()).update({
+          'moderationStatus': 'hidden', 'moderatedAt': FieldValue.serverTimestamp(), 'moderatedBy': uid,
+        });
+      }
+      await report.reference.update({
+        'status': status, 'reviewedAt': FieldValue.serverTimestamp(), 'reviewedBy': uid,
+        'action': hidePost ? 'post_hidden' : 'reviewed',
+      });
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحديث حالة البلاغ.')));
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تنفيذ الإجراء. تحقق من صلاحيات المشرف وقواعد Firestore.')));
+    }
+  }
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('لوحة إدارة ZUNO')),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('admins').doc(uid).snapshots(),
+        builder: (context, access) {
+          if (!access.hasData) return const Center(child: CircularProgressIndicator());
+          if (!access.data!.exists) return const Center(child: Text('ليس لديك صلاحية الوصول إلى لوحة الإدارة.'));
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('reports').where('status', isEqualTo: 'open').snapshots(),
+            builder: (context, reports) {
+              if (reports.hasError) return const Center(child: Text('تعذر تحميل البلاغات. راجع قواعد Firestore.'));
+              if (!reports.hasData) return const Center(child: CircularProgressIndicator());
+              final items = [...reports.data!.docs]..sort((a, b) {
+                final av = a.data()['createdAt'], bv = b.data()['createdAt'];
+                if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
+                return 0;
+              });
+              if (items.isEmpty) return const Center(child: Text('لا توجد بلاغات مفتوحة حالياً.'));
+              return ListView(padding: const EdgeInsets.all(12), children: [
+                Padding(padding: const EdgeInsets.all(6), child: Text('البلاغات المفتوحة: \${items.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                for (final report in items)
+                  Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(report.data()['targetType'] == 'post' ? 'بلاغ عن منشور' : 'بلاغ عن مستخدم', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Text('السبب: \${(report.data()['reason'] ?? 'لم يذكر').toString()}'),
+                    const SizedBox(height: 4),
+                    SelectableText('المعرّف: \${(report.data()['targetId'] ?? '').toString()}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, children: [
+                      if (report.data()['targetType'] == 'post')
+                        FilledButton.tonal(onPressed: () => _review(context, report, 'action_taken', hidePost: true), child: const Text('إخفاء المنشور وإغلاق البلاغ')),
+                      OutlinedButton(onPressed: () => _review(context, report, 'reviewed'), child: const Text('تمت المراجعة')),
+                      TextButton(onPressed: () => _review(context, report, 'dismissed'), child: const Text('رفض البلاغ')),
+                    ]),
+                  ]))),
+              ]);
+            },
+          );
+        },
+      ),
+    ),
+  );
 }
 
 class NotificationsPage extends StatelessWidget {
