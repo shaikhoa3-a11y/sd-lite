@@ -1806,6 +1806,15 @@ class _GroupChatPageState extends State<GroupChatPage> {
                       if (d.data()['senderId'] != widget.myUid) Text((d.data()['senderName'] ?? 'عضو').toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: navy)),
                       Text((d.data()['body'] ?? '').toString()),
                       if (d.data()['editedAt'] != null) const Text('تم التعديل', style: TextStyle(fontSize: 10, color: Colors.black45)),
+                      if (d.data()['senderId'] == widget.myUid)
+                        Builder(builder: (context) {
+                          final readCount = List<String>.from(d.data()['readBy'] ?? const []).where((id) => id != widget.myUid).length;
+                          final deliveredCount = List<String>.from(d.data()['deliveredTo'] ?? const []).where((id) => id != widget.myUid).length;
+                          return Text(
+                            readCount > 0 ? 'قُرئت من $readCount' : deliveredCount > 0 ? 'وصلت إلى $deliveredCount' : 'تم الإرسال',
+                            style: const TextStyle(fontSize: 10, color: Colors.black54),
+                          );
+                        }),
                     ]),
                   ),
                 ),
