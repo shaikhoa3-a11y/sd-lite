@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:share_plus/share_plus.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
@@ -276,6 +277,20 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
+
+  Future<void> _sharePost(String postId, String author, String body) async {
+    try {
+      await FirebaseFirestore.instance.collection('posts').doc(postId)
+          .collection('shares').doc(widget.uid).set({
+        'userId': widget.uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await Share.share('$author على SD Lite:\n$body');
+    } catch (_) {
+      if (mounted) info('تعذرت المشاركة', 'حاول مرة أخرى بعد التحقق من اتصال الإنترنت.');
+    }
+  }
+
   Future<void> _showComments(String postId) async {
     final controller = TextEditingController();
     await showModalBottomSheet<void>(
@@ -353,14 +368,26 @@ class _MainPageState extends State<MainPage> {
         const Icon(Icons.public, color: Colors.black45, size: 18),
       ]),
       const SizedBox(height: 12), Text(body, style: const TextStyle(fontSize: 15, height: 1.55)),
-      const SizedBox(height: 12), Row(children: [
-        const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5), Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
-      ]),
+      const SizedBox(height: 12),
+      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').snapshots(),
+        builder: (context, commentsSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('shares').snapshots(),
+          builder: (context, sharesSnap) => Row(children: [
+            const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5),
+            Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            const Spacer(),
+            Text('${commentsSnap.data?.docs.length ?? 0} تعليق', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            const SizedBox(width: 12),
+            Text('${sharesSnap.data?.docs.length ?? 0} مشاركة', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          ]),
+        ),
+      ),
       const Divider(height: 18),
       Row(children: [
         Expanded(child: _postAction(liked ? Icons.thumb_up : Icons.thumb_up_outlined, liked ? 'أعجبك' : 'إعجاب', liked ? const Color(0xFF1877F2) : Colors.black54, () => _toggleLike(postId, liked))),
         Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => _showComments(postId))),
-        Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => info('مشاركة','المشاركة ستتوفر لاحقاً.'))),
+        Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => _sharePost(postId, author, body))),
       ]),
     ]));
       },
