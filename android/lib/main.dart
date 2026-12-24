@@ -1370,6 +1370,16 @@ class _SearchPageState extends State<SearchPage> {
                                 myUid: widget.uid, myName: widget.userName, otherUid: person.id,
                                 otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
                               )));
+                            } else if (action == 'block') {
+                              try {
+                                await FirebaseFirestore.instance.collection('blocks').doc('${widget.uid}_${person.id}').set({
+                                  'blockerId': widget.uid, 'blockedId': person.id,
+                                  'createdAt': FieldValue.serverTimestamp(),
+                                });
+                                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حظر المستخدم.')));
+                              } catch (_) {
+                                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر حظر المستخدم. حاول مجدداً.')));
+                              }
                             } else {
                               final reason = await _askReportReason(context);
                               if (reason == null) return;
@@ -1388,6 +1398,7 @@ class _SearchPageState extends State<SearchPage> {
                           },
                           itemBuilder: (_) => const [
                             PopupMenuItem(value: 'chat', child: Text('مراسلة')),
+                            PopupMenuItem(value: 'block', child: Text('حظر المستخدم')),
                             PopupMenuItem(value: 'report', child: Text('الإبلاغ عن المستخدم')),
                           ],
                         ),
@@ -1678,6 +1689,13 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _ensureConversation() async {
     try {
+      final blockIds = ['${widget.myUid}_${widget.otherUid}', '${widget.otherUid}_${widget.myUid}'];
+      final blockDocs = await Future.wait(blockIds.map((id) => FirebaseFirestore.instance.collection('blocks').doc(id).get()));
+      if (blockDocs.any((doc) => doc.exists)) {
+        _messageController.text = body;
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا يمكن إرسال الرسالة بسبب إعدادات الحظر.')));
+        return;
+      }
       await _conversationRef.set({
         'memberIds': [widget.myUid, widget.otherUid]..sort(),
         'memberNames': {
