@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
@@ -75,7 +76,7 @@ class _LoginPageState extends State<LoginPage> {
         }
         if (mounted) {
           Navigator.pushReplacement(context, MaterialPageRoute(
-            builder: (_) => MainPage(user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم SD Lite'),
+            builder: (_) => MainPage(uid: user.uid, user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم SD Lite'),
           ));
         }
       }
@@ -114,17 +115,14 @@ class _LoginPageState extends State<LoginPage> {
 }
 
 class MainPage extends StatefulWidget {
-  const MainPage({super.key, required this.user});
+  const MainPage({super.key, required this.user, required this.uid});
   final String user;
+  final String uid;
   @override
   State<MainPage> createState() => _MainPageState();
 }
 class _MainPageState extends State<MainPage> {
   int tab = 0;
-  final posts = <Map<String, dynamic>>[
-    {'author':'فريق SD Lite','body':'مرحباً بك في SD Lite! شارك أفكارك وتواصل مع مجتمعك.','likes':3,'liked':false,'time':'الآن'},
-    {'author':'أحمد','body':'البدايات الصغيرة تصنع فرقاً كبيراً مع الاستمرار.','likes':8,'liked':false,'time':'منذ ساعة'},
-  ];
   final stories = ['قصتك','محمد','سارة','أحمد','مريم','خالد'];
   Future<void> addPost() async {
     final c = TextEditingController();
@@ -133,7 +131,19 @@ class _MainPageState extends State<MainPage> {
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('نشر'))],
     )));
     c.dispose();
-    if (value != null && value.isNotEmpty) setState(() { posts.insert(0, {'author':widget.user,'body':value,'likes':0,'liked':false,'time':'الآن'}); tab = 0; });
+    if (value == null || value.isEmpty) return;
+    try {
+      await FirebaseFirestore.instance.collection('posts').add({
+        'authorId': uid,
+        'authorName': user,
+        'body': value,
+        'likes': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) setState(() => tab = 0);
+    } catch (_) {
+      if (mounted) info('تعذر النشر', 'تحقق من اتصال الإنترنت وإعدادات قاعدة البيانات ثم حاول مجدداً.');
+    }
   }
   void info(String title, String body) => showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))])));
   @override
@@ -159,35 +169,44 @@ class _MainPageState extends State<MainPage> {
     ));
   }
   Widget _roundAction(IconData icon, VoidCallback action) => Padding(padding: const EdgeInsetsDirectional.only(start: 3), child: IconButton(style: IconButton.styleFrom(backgroundColor: pageBg), onPressed: action, icon: Icon(icon, size: 22)));
-  Widget feed() => ListView(padding: EdgeInsets.zero, children: [
-    Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        CircleAvatar(radius: 21, backgroundColor: navy, child: Text(widget.user.isNotEmpty ? widget.user.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-        const SizedBox(width: 10), Expanded(child: InkWell(onTap: addPost, borderRadius: BorderRadius.circular(24), child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), decoration: BoxDecoration(border: Border.all(color: Colors.black12), borderRadius: BorderRadius.circular(24)), child: const Text('بم تفكر؟', style: TextStyle(color: Colors.black54, fontSize: 15))))),
-        IconButton(onPressed: addPost, icon: const Icon(Icons.photo_library_outlined, color: Colors.green)),
-      ]),
-      const Divider(height: 22),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-        _quickAction(Icons.videocam, 'بث مباشر', Colors.red, () => info('بث مباشر','هذه الميزة ستضاف لاحقاً.')),
-        _quickAction(Icons.photo_library, 'صورة', Colors.green, addPost),
-        _quickAction(Icons.emoji_emotions, 'شعور', Colors.orange, () => info('شعور','هذه الميزة ستضاف لاحقاً.')),
-      ]),
-    ])),
-    const SizedBox(height: 8),
-    Container(color: Colors.white, padding: const EdgeInsets.only(top: 12, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: Text('القصص', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-      const SizedBox(height: 10), SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
-        for (int i=0; i<stories.length; i++) _story(stories[i], i==0),
-      ])),
-    ])),
-    const SizedBox(height: 8),
-    Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 13, 14, 8), child: Row(children: [
-      const Text('آخر المنشورات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-      const Spacer(), IconButton(onPressed: () => info('ترتيب المنشورات','سيتم تفعيل خيارات الترتيب لاحقاً.'), icon: const Icon(Icons.tune)),
-    ])),
-    for (int i = 0; i < posts.length; i++) _postCard(i),
-    const Padding(padding: EdgeInsets.all(16), child: Text('هذه منشورات تجريبية محفوظة مؤقتاً على الهاتف، وليست منشورة على الإنترنت.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))),
-  ]);
+  Widget feed() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: FirebaseFirestore.instance.collection('posts').orderBy('createdAt', descending: true).snapshots(),
+    builder: (context, snapshot) {
+      final docs = snapshot.data?.docs ?? [];
+      return ListView(padding: EdgeInsets.zero, children: [
+        Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(radius: 21, backgroundColor: navy, child: Text(widget.user.isNotEmpty ? widget.user.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+            const SizedBox(width: 10), Expanded(child: InkWell(onTap: addPost, borderRadius: BorderRadius.circular(24), child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), decoration: BoxDecoration(border: Border.all(color: Colors.black12), borderRadius: BorderRadius.circular(24)), child: const Text('بم تفكر؟', style: TextStyle(color: Colors.black54, fontSize: 15))))),
+            IconButton(onPressed: addPost, icon: const Icon(Icons.edit_note, color: Colors.green)),
+          ]),
+          const Divider(height: 22),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            _quickAction(Icons.videocam, 'بث مباشر', Colors.red, () => info('بث مباشر','هذه الميزة ستضاف لاحقاً.')),
+            _quickAction(Icons.edit, 'منشور', Colors.green, addPost),
+            _quickAction(Icons.emoji_emotions, 'شعور', Colors.orange, () => info('شعور','هذه الميزة ستضاف لاحقاً.')),
+          ]),
+        ])),
+        const SizedBox(height: 8),
+        Container(color: Colors.white, padding: const EdgeInsets.only(top: 12, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: Text('القصص', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+          const SizedBox(height: 10), SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
+            for (int i=0; i<stories.length; i++) _story(stories[i], i==0),
+          ])),
+        ])),
+        const SizedBox(height: 8),
+        Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 13, 14, 8), child: const Text('آخر المنشورات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+        if (snapshot.connectionState == ConnectionState.waiting && docs.isEmpty)
+          const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+        else if (snapshot.hasError)
+          const Padding(padding: EdgeInsets.all(20), child: Text('تعذر تحميل المنشورات. راجع قواعد Firestore واتصال الإنترنت.', textAlign: TextAlign.center))
+        else if (docs.isEmpty)
+          const Padding(padding: EdgeInsets.all(24), child: Text('لا توجد منشورات بعد. كن أول من يشارك!', textAlign: TextAlign.center))
+        else
+          for (final doc in docs) _postCard(doc.data()),
+      ]);
+    },
+  );
   Widget _quickAction(IconData icon, String label, Color color, VoidCallback action) => InkWell(onTap: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Row(children: [Icon(icon, color: color, size: 21), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])));
   Widget _story(String name, bool own) => Container(width: 76, margin: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [
     Stack(children: [
@@ -196,27 +215,25 @@ class _MainPageState extends State<MainPage> {
     ]),
     const SizedBox(height: 6), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
   ]));
-  Widget _postCard(int i) {
-    final p = posts[i];
+  Widget _postCard(Map<String, dynamic> p) {
+    final author = (p['authorName'] ?? 'مستخدم SD Lite').toString();
+    final body = (p['body'] ?? '').toString();
+    final likes = (p['likes'] ?? 0).toString();
     return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        CircleAvatar(radius: 21, backgroundColor: navy, child: Text((p['author'] as String).characters.first, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-        const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(p['author'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          Text(p['time'] as String, style: const TextStyle(fontSize: 11, color: Colors.black54)),
-        ])),
-        IconButton(onPressed: () => info('خيارات المنشور','ستتوفر خيارات الإبلاغ والحفظ لاحقاً.'), icon: const Icon(Icons.more_horiz)),
+        CircleAvatar(radius: 21, backgroundColor: navy, child: Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        const SizedBox(width: 9), Expanded(child: Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
+        const Icon(Icons.public, color: Colors.black45, size: 18),
       ]),
-      const SizedBox(height: 12), Text(p['body'] as String, style: const TextStyle(fontSize: 15, height: 1.55)),
+      const SizedBox(height: 12), Text(body, style: const TextStyle(fontSize: 15, height: 1.55)),
       const SizedBox(height: 12), Row(children: [
-        const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5), Text(p['likes'].toString(), style: const TextStyle(color: Colors.black54, fontSize: 12)),
-        const Spacer(), const Text('تعليق', style: TextStyle(color: Colors.black54, fontSize: 12)),
+        const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5), Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
       ]),
       const Divider(height: 18),
       Row(children: [
-        Expanded(child: _postAction((p['liked'] as bool) ? Icons.thumb_up : Icons.thumb_up_outlined, 'إعجاب', (p['liked'] as bool) ? const Color(0xFF1877F2) : Colors.black54, () => setState(() { final liked = !(p['liked'] as bool); p['liked'] = liked; p['likes'] = (p['likes'] as int) + (liked ? 1 : -1); }))),
-        Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => info('التعليقات','التعليقات الحقيقية تحتاج إلى ربط الخادم.'))),
-        Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => info('مشاركة','المشاركة ستتوفر بعد ربط الخدمات.'))),
+        Expanded(child: _postAction(Icons.thumb_up_outlined, 'إعجاب', Colors.black54, () => info('الإعجابات','سنفعّل الإعجابات في الخطوة التالية.'))),
+        Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => info('التعليقات','سنفعّل التعليقات في الخطوة التالية.'))),
+        Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => info('مشاركة','المشاركة ستتوفر لاحقاً.'))),
       ]),
     ]));
   }
