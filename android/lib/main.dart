@@ -182,6 +182,29 @@ class _LoginPageState extends State<LoginPage> {
   );
 }
 
+Future<void> _createInAppNotification({
+  required String actorId,
+  required String actorName,
+  required String recipientId,
+  required String type,
+  required String body,
+}) async {
+  if (actorId == recipientId || recipientId.isEmpty) return;
+  try {
+    await FirebaseFirestore.instance.collection('notifications').add({
+      'actorId': actorId,
+      'actorName': actorName,
+      'recipientId': recipientId,
+      'type': type,
+      'body': body,
+      'read': false,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  } catch (_) {
+    // A notification failure must never undo a successfully sent message.
+  }
+}
+
 class MainPage extends StatefulWidget {
   const MainPage({super.key, required this.user, required this.uid});
   final String user;
@@ -1595,6 +1618,15 @@ class _GroupChatPageState extends State<GroupChatPage> {
         'readBy': [widget.myUid], 'deliveredTo': [widget.myUid],
       });
       await ref.update({'lastMessage': body, 'lastSenderId': widget.myUid, 'updatedAt': FieldValue.serverTimestamp()});
+      final groupData = (await ref.get()).data() ?? <String, dynamic>{};
+      final members = List<String>.from(groupData['memberIds'] ?? const []);
+      for (final recipient in members.where((id) => id != widget.myUid)) {
+        await _createInAppNotification(
+          actorId: widget.myUid, actorName: widget.myName,
+          recipientId: recipient, type: 'message',
+          body: 'أرسل رسالة في مجموعة ${currentGroupName}.',
+        );
+      }
     } catch (_) {
       controller.text = body;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال الرسالة. راجع قواعد Firestore.')));
@@ -1728,7 +1760,13 @@ class _ChatPageState extends State<ChatPage> {
         'body': body,
         'createdAt': FieldValue.serverTimestamp(),
         'readBy': [widget.myUid],
+        'deliveredTo': [widget.myUid],
       });
+      await _createInAppNotification(
+        actorId: widget.myUid, actorName: widget.myName,
+        recipientId: widget.otherUid, type: 'message',
+        body: 'أرسل إليك رسالة جديدة.',
+      );
     } catch (_) {
       _messageController.text = body;
       if (mounted) {
