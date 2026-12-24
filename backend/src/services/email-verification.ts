@@ -42,7 +42,7 @@ export function normalizeEmail(email: string): string {
 export async function sendEmailVerification(pool: Pool, userId: string, rawEmail: string) {
   const email = normalizeEmail(rawEmail);
   const settingsResult = await pool.query(
-    'SELECT * FROM email_verification_settings WHERE id=1'
+    'SELECT * FROM email_verification_settings WHERE id=true'
   );
   const settings = settingsResult.rows[0];
   if (!settings?.enabled) return { accepted: false as const, reason: 'disabled' as const };
@@ -103,7 +103,7 @@ export async function verifyEmailCode(
   const email = normalizeEmail(rawEmail);
   if (!/^\d{6}$/.test(code)) return false;
   const settingsResult = await pool.query(
-    'SELECT max_attempts FROM email_verification_settings WHERE id=1'
+    'SELECT max_attempts FROM email_verification_settings WHERE id=true'
   );
   const maxAttempts = Number(settingsResult.rows[0]?.max_attempts ?? 5);
   const result = await pool.query(
