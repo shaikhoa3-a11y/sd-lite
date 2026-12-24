@@ -31,7 +31,7 @@ jobs:
 
       - name: Generate Android platform project
         run: |
-          flutter create --platforms=android --project-name sd_lite build_app
+          flutter create --platforms=android --project-name sd_lite --org com.shaikho build_app
           cp -R android/lib build_app/
           cp android/pubspec.yaml build_app/pubspec.yaml
 
