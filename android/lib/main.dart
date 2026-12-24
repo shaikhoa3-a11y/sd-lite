@@ -1084,7 +1084,7 @@ class FriendsPage extends StatefulWidget {
 }
 class _FriendsPageState extends State<FriendsPage> {
   CollectionReference<Map<String, dynamic>> get _requests => FirebaseFirestore.instance.collection('friendRequests');
-  String _pair(String a, String b) { final ids = [a, b]..sort(); return '\${ids[0]}_\${ids[1]}'; }
+  String _pair(String a, String b) { final ids = [a, b]..sort(); return '${ids[0]}_${ids[1]}'; }
   Future<void> _notify(String recipient, String type, String body) async {
     if (recipient == widget.uid) return;
     await FirebaseFirestore.instance.collection('notifications').add({
@@ -1093,7 +1093,7 @@ class _FriendsPageState extends State<FriendsPage> {
     });
   }
   Future<void> _sendRequest(String target, String targetName) async {
-    final ref = _requests.doc('\${widget.uid}_$target');
+    final ref = _requests.doc('${widget.uid}_$target');
     try {
       if ((await ref.get()).exists) return;
       await ref.set({'fromUid':widget.uid,'fromName':widget.userName,'toUid':target,'toName':targetName,'status':'pending','createdAt':FieldValue.serverTimestamp()});
@@ -1114,7 +1114,7 @@ class _FriendsPageState extends State<FriendsPage> {
     } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تنفيذ الطلب. تحقق من قواعد Firestore.'))); }
   }
   Future<void> _toggleFollow(String target,String targetName,bool following) async {
-    final ref=FirebaseFirestore.instance.collection('follows').doc('\${widget.uid}_$target');
+    final ref=FirebaseFirestore.instance.collection('follows').doc('${widget.uid}_$target');
     try {
       if(following) { await ref.delete(); }
       else { await ref.set({'followerId':widget.uid,'followingId':target,'createdAt':FieldValue.serverTimestamp()}); await _notify(target,'follow','بدأ بمتابعتك.'); }
@@ -1150,11 +1150,11 @@ class _FriendsPageState extends State<FriendsPage> {
             const Padding(padding:EdgeInsets.fromLTRB(16,18,16,8),child:Text('اكتشف أشخاصاً',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
             for(final p in users.where((u)=>!friendIds.contains(u.id)))
               StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
-                stream:_requests.doc('\${widget.uid}_\${p.id}').snapshots(),
+                stream:_requests.doc('${widget.uid}_${p.id}').snapshots(),
                 builder:(context,reqSnap) {
                   final sent=reqSnap.data?.exists==true&&reqSnap.data?.data()?['status']=='pending';
                   return StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
-                    stream:FirebaseFirestore.instance.collection('follows').doc('\${widget.uid}_\${p.id}').snapshots(),
+                    stream:FirebaseFirestore.instance.collection('follows').doc('${widget.uid}_${p.id}').snapshots(),
                     builder:(context,followSnap) {
                       final following=followSnap.data?.exists==true;
                       final name=(p.data()['displayName']??'مستخدم').toString();
