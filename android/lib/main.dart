@@ -367,7 +367,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
         title: const Text('إنشاء مجموعة'),
         content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المجموعة')),
+          TextField(controller: name, onChanged: (_) => refresh(() {}), decoration: const InputDecoration(labelText: 'اسم المجموعة')),
           const SizedBox(height: 8),
           SizedBox(height: 260, child: ListView(children: [
             for (final person in users)
@@ -1101,7 +1101,7 @@ class _SearchPageState extends State<SearchPage> {
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: FirebaseFirestore.instance.collection('users').snapshots(),
             builder: (context, userSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').orderBy('createdAt', descending: true).snapshots(),
+              stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').snapshots(),
               builder: (context, postSnap) {
                 if (userSnap.hasError || postSnap.hasError) return const Center(child: Text('تعذر تنفيذ البحث. تحقق من اتصال الإنترنت وقواعد Firestore.'));
                 if (!userSnap.hasData || !postSnap.hasData) return const Center(child: CircularProgressIndicator());
