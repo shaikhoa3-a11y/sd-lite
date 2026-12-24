@@ -6,7 +6,7 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 - Android first; Arabic RTL and English LTR.
 - Keep Firebase on the free Spark plan. Never enable Blaze/billing or request a payment method without the owner's explicit approval.
 - Email/password authentication and email-only verification; no SMS.
-- No fake media uploads. Firebase Storage is not part of the free Spark scope, so image/video uploads remain deferred until a genuinely free and reliable storage option is selected.
+- Do not enable Firebase Storage/Blaze. Evaluate Cloudinary as the first external media provider, but do not ship uploads until its current free-plan limits, account configuration, upload security, deletion flow, and privacy terms are verified. Never put an API secret in the mobile app.
 - Do not expose a Friends-only audience until friendship-based post authorization is implemented and tested.
 - Build and test the consolidated release before asking the owner to install it.
 
@@ -35,10 +35,17 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 
 ### D. Profile and media readiness
 - Complete editable text profile fields (display name, nickname, bio, birthday, alternate email, phone, hobbies).
-- Prepare profile/cover image UI only when a free, reliable upload/storage provider is selected and secured.
+- Add image/video attachments to posts, stories, and messages, plus profile and cover photos, using a verified external provider such as Cloudinary.
+- Require secure upload configuration, file type/size/duration limits, ownership checks, deletion support, and a documented free-tier usage budget.
 - Do not ship nonfunctional image-picker/upload controls or store local-only image paths as if they were shared media.
 
-### E. UX, reliability, and release
+### E. Notifications, sound, and preferences
+- Complete event notifications for friend requests/acceptance, follows, reactions, comments/replies, and direct/group messages; mark one or all as read and avoid duplicate events.
+- Add in-app notification/message sounds with separate enable/disable preferences and selectable tones.
+- Add background notification sounds only after FCM and Android notification channels are configured and tested on real devices.
+- Respect Android silent mode, notification permission, and Do Not Disturb; do not promise delivery when the OS or user settings suppress it.
+
+### F. UX, reliability, and release
 - Polish Arabic/English strings, RTL/LTR layout, loading/empty/error states, and navigation.
 - Add validation, duplicate-submit protection, pagination/limits for growing lists, and graceful offline/error behavior.
 - Verify Android permissions, app identity, versioning, and release build configuration.
@@ -49,6 +56,7 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 - [ ] Email registration, verification, login persistence, logout, and password reset work.
 - [ ] Users can create/edit/delete posts and the selected audience is enforced by Firestore rules.
 - [ ] Reactions, comments, replies, and share actions work and notify the correct recipient.
+- [ ] Notification inbox supports unread counts and mark-all-read; notification preferences and sound behavior are tested.
 - [ ] Stories expire after 24 hours and can be deleted by their owner.
 - [ ] Friend requests, friends, follow lists, and notifications work across two separate test accounts.
 - [ ] Search opens the correct person and post.
@@ -56,6 +64,8 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 - [ ] Blocking prevents contact in both directions; reporting creates a reviewable moderation record.
 - [ ] Only the configured owner/admin can access moderation actions.
 - [ ] Firestore rules reject cross-user profile edits, unauthorized post edits/deletes, unauthorized message writes, and unauthorized moderation actions.
+- [ ] Media upload/view/delete is tested with configured provider limits and secure upload controls, or remains clearly disabled until prerequisites are met.
+- [ ] Background push and notification sounds are tested on a physical Android device, or remain clearly marked as not enabled.
 - [ ] No paid Firebase plan or billing dependency is introduced.
 - [ ] Debug build succeeds, release build is checked, and APK is smoke-tested on Android.
 
@@ -79,14 +89,18 @@ Only trusted project owners should create documents in `admins`. Do not add a pu
 ## Remaining release gates (do not mark complete prematurely)
 
 - English translations and a user-facing language selector are not yet implemented across the hard-coded Arabic UI.
-- Photo/video/avatar/cover uploads remain deferred; no media storage provider has been approved or integrated.
-- FCM push delivery is not enabled; current notifications are Firestore in-app records only.
+- Photo/video/avatar/cover uploads remain deferred; Cloudinary has been identified as a candidate but is not yet configured or integrated.
+- FCM push delivery is not enabled; current notifications are Firestore in-app records only. Background sounds require FCM configuration and device testing.
+- Notification sound selection requires bundled audio assets and a playback/notification plugin; do not represent a generic UI click as a notification tone.
 - Presence is based on app lifecycle events and is not guaranteed real-time.
 - Account suspension/deletion, custom moderator roles, and a full user moderation workflow require trusted server-side administration; the current dashboard reviews reports and can hide posts only.
 - A production keystore, signed release APK/AAB, privacy policy, Google Play data-safety disclosures, and device-based end-to-end testing are still required before public launch.
 
-## Explicitly deferred unless a free provider is validated
-- Photo/video uploads for posts, stories, avatars, and cover images.
+## Explicitly deferred until external prerequisites are validated
+- Cloudinary upload integration: requires an owner-created Cloudinary account, verified free-tier limits, cloud name, and a secure upload configuration. A public unsigned preset is not treated as secure by default.
+- FCM background delivery: requires Firebase Messaging configuration, Android notification channels/permissions, and a trusted event sender. Do not enable Blaze or Cloud Functions as a workaround.
+- Full English translation and language selection until all visible strings are moved into localization resources.
+- User suspension/deletion and delegated moderator roles until a trusted server-side authorization path exists.
 - Push delivery guarantees that require additional backend infrastructure.
 - Production launch until security review, privacy disclosures, signing, and device testing are complete.
 
