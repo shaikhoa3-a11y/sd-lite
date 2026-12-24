@@ -2,9 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
     function canReadPost(postId) {
       let post = get(/databases/$(database)/documents/posts/$(postId)).data;
-      return signedIn() && (post.authorId == request.auth.uid || post.audience == 'public' || !('audience' in post));
+      return signedIn() && (
+        isAdmin()
+        || post.authorId == request.auth.uid
+        || (post.moderationStatus != 'hidden' && (post.audience == 'public' || !('audience' in post)))
+      );
     }
 
     match /users/{userId} {
@@ -14,16 +21,28 @@ service cloud.firestore {
     }
 
     match /posts/{postId} {
-      allow read: if signedIn() && (resource.data.authorId == request.auth.uid || resource.data.audience == 'public' || !('audience' in resource.data));
+      allow read: if signedIn() && (
+        isAdmin()
+        || resource.data.authorId == request.auth.uid
+        || (resource.data.moderationStatus != 'hidden' && (resource.data.audience == 'public' || !('audience' in resource.data)))
+      );
       allow create: if signedIn()
         && request.resource.data.authorId == request.auth.uid
         && request.resource.data.body is string
         && request.resource.data.body.size() > 0
         && request.resource.data.body.size() <= 10000
         && (!('audience' in request.resource.data) || request.resource.data.audience in ['public', 'onlyMe']);
-      allow update: if signedIn() && resource.data.authorId == request.auth.uid
+      allow update: if (
+        signedIn() && resource.data.authorId == request.auth.uid
         && request.resource.data.authorId == resource.data.authorId
-        && request.resource.data.audience in ['public', 'onlyMe'];
+        && request.resource.data.audience in ['public', 'onlyMe']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'audience', 'editedAt'])
+      ) || (
+        isAdmin()
+        && request.resource.data.moderationStatus == 'hidden'
+        && request.resource.data.moderatedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moderationStatus', 'moderatedAt', 'moderatedBy'])
+      );
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
 
       match /likes/{userId} {
@@ -76,7 +95,8 @@ service cloud.firestore {
         && resource.data.status == 'pending'
         && request.resource.data.fromUid == resource.data.fromUid
         && request.resource.data.toUid == resource.data.toUid
-        && request.resource.data.status in ['accepted', 'rejected'];
+        && request.resource.data.status in ['accepted', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt']);
       allow delete: if signedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
     }
 
@@ -114,6 +134,13 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.blockerId == request.auth.uid;
     }
 
+    match /admins/{adminUid} {
+      // Admin membership is provisioned only by a trusted project owner through Firebase Console.
+      // Client apps can never grant themselves administrative access.
+      allow read: if signedIn() && request.auth.uid == adminUid;
+      allow write: if false;
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn()
         && request.resource.data.reporterId == request.auth.uid
@@ -123,7 +150,12 @@ service cloud.firestore {
         && request.resource.data.reason.size() > 0
         && request.resource.data.reason.size() <= 500
         && request.resource.data.status == 'open';
-      allow read, update, delete: if false;
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.status in ['reviewed', 'dismissed', 'action_taken']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'reviewedBy', 'action']);
+      allow delete: if false;
     }
 
     match /notifications/{notificationId} {
@@ -166,7 +198,10 @@ service cloud.firestore {
       allow update: if signedIn() && request.auth.uid in resource.data.memberIds
         && directPairNotBlocked(resource.data.memberIds)
         && (
-          request.resource.data.memberIds == resource.data.memberIds
+          (
+            request.resource.data.memberIds == resource.data.memberIds
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberNames', 'lastMessage', 'lastSenderId', 'updatedAt'])
+          )
           || (
             resource.data.isGroup == true
             && resource.data.createdBy == request.auth.uid
