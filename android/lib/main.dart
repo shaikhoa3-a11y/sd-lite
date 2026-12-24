@@ -333,7 +333,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   void info(String title, String body) => showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))])));
   @override
   Widget build(BuildContext context) {
-    final pages = [feed(), placeholder(Icons.people_alt_outlined, 'الأصدقاء', 'اقتراحات الأصدقاء ستظهر هنا بعد ربط الخادم.'), _messagesPage(), placeholder(Icons.notifications_none, 'الإشعارات', 'ستظهر هنا إشعارات المتابعة والإعجابات والتعليقات بعد ربط الخادم.'), profile()];
+    final pages = [feed(), FriendsPage(uid: widget.uid, userName: widget.user), _messagesPage(), NotificationsPage(uid: widget.uid), profile()];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(elevation: 0, titleSpacing: 16, title: const Text('SD Lite', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
@@ -1057,6 +1057,138 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 }
 
+
+
+class FriendsPage extends StatefulWidget {
+  const FriendsPage({super.key, required this.uid, required this.userName});
+  final String uid, userName;
+  @override
+  State<FriendsPage> createState() => _FriendsPageState();
+}
+class _FriendsPageState extends State<FriendsPage> {
+  CollectionReference<Map<String, dynamic>> get _requests => FirebaseFirestore.instance.collection('friendRequests');
+  String _pair(String a, String b) { final ids = [a, b]..sort(); return '\${ids[0]}_\${ids[1]}'; }
+  Future<void> _notify(String recipient, String type, String body) async {
+    if (recipient == widget.uid) return;
+    await FirebaseFirestore.instance.collection('notifications').add({
+      'recipientId': recipient, 'actorId': widget.uid, 'actorName': widget.userName,
+      'type': type, 'body': body, 'read': false, 'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+  Future<void> _sendRequest(String target, String targetName) async {
+    final ref = _requests.doc('\${widget.uid}_$target');
+    try {
+      if ((await ref.get()).exists) return;
+      await ref.set({'fromUid':widget.uid,'fromName':widget.userName,'toUid':target,'toName':targetName,'status':'pending','createdAt':FieldValue.serverTimestamp()});
+      await _notify(target,'friend_request','أرسل إليك طلب صداقة.');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إرسال طلب الصداقة.')));
+    } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر إرسال الطلب. راجع قواعد Firestore.'))); }
+  }
+  Future<void> _respond(QueryDocumentSnapshot<Map<String,dynamic>> request,bool accept) async {
+    final data=request.data();
+    try {
+      await request.reference.update({'status':accept?'accepted':'rejected','respondedAt':FieldValue.serverTimestamp()});
+      if(accept) {
+        await FirebaseFirestore.instance.collection('friendships').doc(_pair(widget.uid,data['fromUid'].toString())).set({
+          'members':[widget.uid,data['fromUid']], 'requestId':request.id,'createdAt':FieldValue.serverTimestamp(),
+        });
+        await _notify(data['fromUid'].toString(),'friend_accepted','تم قبول طلب صداقتك.');
+      }
+    } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تنفيذ الطلب. تحقق من قواعد Firestore.'))); }
+  }
+  Future<void> _toggleFollow(String target,String targetName,bool following) async {
+    final ref=FirebaseFirestore.instance.collection('follows').doc('\${widget.uid}_$target');
+    try {
+      if(following) { await ref.delete(); }
+      else { await ref.set({'followerId':widget.uid,'followingId':target,'createdAt':FieldValue.serverTimestamp()}); await _notify(target,'follow','بدأ بمتابعتك.'); }
+    } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذرت إدارة المتابعة.'))); }
+  }
+  @override
+  Widget build(BuildContext context)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+    stream:_requests.where('toUid',isEqualTo:widget.uid).where('status',isEqualTo:'pending').snapshots(),
+    builder:(context,incoming)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream:FirebaseFirestore.instance.collection('friendships').where('members',arrayContains:widget.uid).snapshots(),
+      builder:(context,friends)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+        stream:FirebaseFirestore.instance.collection('users').snapshots(),
+        builder:(context,people) {
+          if(incoming.hasError||friends.hasError||people.hasError) return const Center(child:Text('تعذر تحميل الأصدقاء. راجع قواعد Firestore.'));
+          if(!incoming.hasData||!friends.hasData||!people.hasData) return const Center(child:CircularProgressIndicator());
+          final users=people.data!.docs.where((d)=>d.id!=widget.uid).toList();
+          final friendIds=<String>{};
+          for(final f in friends.data!.docs) { for(final id in List<String>.from(f.data()['members']??const [])) { if(id!=widget.uid) friendIds.add(id); } }
+          return ListView(padding:const EdgeInsets.only(bottom:20),children:[
+            const Padding(padding:EdgeInsets.fromLTRB(16,16,16,8),child:Text('طلبات الصداقة الواردة',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
+            if(incoming.data!.docs.isEmpty) const Padding(padding:EdgeInsets.symmetric(horizontal:16,vertical:8),child:Text('لا توجد طلبات جديدة.',style:TextStyle(color:Colors.black54))),
+            for(final req in incoming.data!.docs) Card(color:Colors.white,margin:const EdgeInsets.symmetric(horizontal:12,vertical:4),child:ListTile(
+              leading:const CircleAvatar(child:Icon(Icons.person_add_alt_1)),title:Text((req.data()['fromName']??'مستخدم').toString()),
+              subtitle:const Text('يريد إضافتك إلى قائمة أصدقائه'),
+              trailing:Wrap(spacing:0,children:[
+                IconButton(tooltip:'قبول',onPressed:()=>_respond(req,true),icon:const Icon(Icons.check_circle,color:navy)),
+                IconButton(tooltip:'رفض',onPressed:()=>_respond(req,false),icon:const Icon(Icons.close,color:Colors.red)),
+              ]),
+            )),
+            const Padding(padding:EdgeInsets.fromLTRB(16,18,16,8),child:Text('أصدقائي',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
+            if(friendIds.isEmpty) const Padding(padding:EdgeInsets.symmetric(horizontal:16,vertical:6),child:Text('لم تضف أصدقاء بعد.')),
+            for(final p in users.where((u)=>friendIds.contains(u.id))) ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text((p.data()['displayName']??'مستخدم').toString()),subtitle:const Text('صديق')),
+            const Padding(padding:EdgeInsets.fromLTRB(16,18,16,8),child:Text('اكتشف أشخاصاً',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
+            for(final p in users.where((u)=>!friendIds.contains(u.id)))
+              StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+                stream:_requests.doc('\${widget.uid}_\${p.id}').snapshots(),
+                builder:(context,reqSnap) {
+                  final sent=reqSnap.data?.exists==true&&reqSnap.data?.data()?['status']=='pending';
+                  return StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+                    stream:FirebaseFirestore.instance.collection('follows').doc('\${widget.uid}_\${p.id}').snapshots(),
+                    builder:(context,followSnap) {
+                      final following=followSnap.data?.exists==true;
+                      final name=(p.data()['displayName']??'مستخدم').toString();
+                      return ListTile(
+                        leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text(name),
+                        subtitle:Text(p.data()['showOnlineStatus']==false?'حالة الظهور مخفية':p.data()['isOnline']==true?'متصل الآن':'عضو في SD Lite'),
+                        trailing:Wrap(spacing:0,children:[
+                          IconButton(tooltip:sent?'تم إرسال الطلب':'إضافة صديق',onPressed:sent?null:()=>_sendRequest(p.id,name),icon:Icon(sent?Icons.hourglass_top:Icons.person_add_alt_1,color:navy)),
+                          IconButton(tooltip:following?'إلغاء المتابعة':'متابعة',onPressed:()=>_toggleFollow(p.id,name,following),icon:Icon(following?Icons.person_remove_alt_1:Icons.add_circle_outline,color:following?Colors.grey:navy)),
+                        ]),
+                      );
+                    },
+                  );
+                },
+              ),
+          ]);
+        },
+      ),
+    ),
+  );
+}
+
+class NotificationsPage extends StatelessWidget {
+  const NotificationsPage({super.key,required this.uid});
+  final String uid;
+  Future<void> _markRead(DocumentSnapshot<Map<String,dynamic>> doc) async {
+    if(doc.data()?['read']==true)return;
+    try { await doc.reference.update({'read':true,'readAt':FieldValue.serverTimestamp()}); } catch (_) {}
+  }
+  @override
+  Widget build(BuildContext context)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+    stream:FirebaseFirestore.instance.collection('notifications').where('recipientId',isEqualTo:uid).snapshots(),
+    builder:(context,snapshot) {
+      if(snapshot.hasError)return const Center(child:Text('تعذر تحميل الإشعارات.'));
+      if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
+      final docs=[...snapshot.data!.docs]..sort((a,b){
+        final av=a.data()['createdAt'],bv=b.data()['createdAt'];
+        if(av is Timestamp&&bv is Timestamp)return bv.compareTo(av);
+        return 0;
+      });
+      if(docs.isEmpty)return const Center(child:Text('لا توجد إشعارات حتى الآن.'));
+      return ListView.builder(itemCount:docs.length,itemBuilder:(context,i){
+        final doc=docs[i],data=doc.data(),read=data['read']==true,type=(data['type']??'').toString();
+        final icon=type.startsWith('friend')?Icons.people_alt_outlined:type=='follow'?Icons.person_add_alt_1:Icons.notifications_none;
+        return ListTile(tileColor:read?null:Colors.white,leading:CircleAvatar(backgroundColor:read?pageBg:const Color(0xFFDCEBE4),child:Icon(icon,color:navy)),
+          title:Text((data['actorName']??'مستخدم SD Lite').toString(),style:TextStyle(fontWeight:read?FontWeight.normal:FontWeight.bold)),
+          subtitle:Text((data['body']??'إشعار جديد').toString()),trailing:read?null:const Icon(Icons.circle,size:9,color:navy),onTap:()=>_markRead(doc));
+      });
+    },
+  );
+}
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, required this.uid, required this.userName});
