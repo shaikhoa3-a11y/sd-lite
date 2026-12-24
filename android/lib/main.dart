@@ -424,9 +424,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             label: const Text('إنشاء محادثة جماعية'),
           )),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance.collection('conversations').where('memberIds', arrayContains: widget.uid).where('isGroup', isEqualTo: true).snapshots(),
+            stream: FirebaseFirestore.instance.collection('conversations').where('memberIds', arrayContains: widget.uid).snapshots(),
             builder: (context, groupSnap) {
-              final groups = groupSnap.data?.docs ?? [];
+              final groups = groupSnap.data?.docs.where((d) => d.data()['isGroup'] == true).toList() ?? [];
               if (groups.isEmpty) return const SizedBox.shrink();
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text('مجموعاتي', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
