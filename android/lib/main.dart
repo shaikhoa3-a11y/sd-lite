@@ -134,8 +134,8 @@ class _MainPageState extends State<MainPage> {
     if (value == null || value.isEmpty) return;
     try {
       await FirebaseFirestore.instance.collection('posts').add({
-        'authorId': uid,
-        'authorName': user,
+        'authorId': widget.uid,
+        'authorName': widget.user,
         'body': value,
         'likes': 0,
         'createdAt': FieldValue.serverTimestamp(),
