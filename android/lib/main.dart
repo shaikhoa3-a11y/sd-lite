@@ -109,7 +109,7 @@ class _MainPageState extends State<MainPage> {
         _quickAction(Icons.photo_library, 'صورة', Colors.green, addPost),
         _quickAction(Icons.emoji_emotions, 'شعور', Colors.orange, () => info('شعور','هذه الميزة ستضاف لاحقاً.')),
       ]),
-    ]),
+    ])),
     const SizedBox(height: 8),
     Container(color: Colors.white, padding: const EdgeInsets.only(top: 12, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: Text('القصص', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
@@ -155,7 +155,7 @@ class _MainPageState extends State<MainPage> {
         Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => info('التعليقات','التعليقات الحقيقية تحتاج إلى ربط الخادم.'))),
         Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => info('مشاركة','المشاركة ستتوفر بعد ربط الخدمات.'))),
       ]),
-    ]);
+    ]));
   }
   Widget _postAction(IconData icon, String label, Color color, VoidCallback action) => TextButton.icon(onPressed: action, icon: Icon(icon, size: 19, color: color), label: Text(label, style: TextStyle(color: color, fontSize: 12)));
   Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: navy), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
