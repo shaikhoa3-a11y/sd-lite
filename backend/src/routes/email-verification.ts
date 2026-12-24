@@ -59,7 +59,7 @@ export function emailVerificationRoutes(
     const result = await pool.query(
       `SELECT enabled,code_ttl_minutes,resend_cooldown_seconds,max_attempts,
               email_subject,email_template_text,updated_at
-       FROM email_verification_settings WHERE id=1`
+       FROM email_verification_settings WHERE id=true`
     );
     res.json({ settings: result.rows[0] });
   });
@@ -70,7 +70,7 @@ export function emailVerificationRoutes(
     if (Object.keys(body).some(key => !allowed.includes(key))) {
       return res.status(400).json({ message: 'هناك إعداد غير مسموح.' });
     }
-    const current = (await pool.query('SELECT * FROM email_verification_settings WHERE id=1')).rows[0];
+    const current = (await pool.query('SELECT * FROM email_verification_settings WHERE id=true')).rows[0];
     const next = {
       enabled: typeof body.enabled === 'boolean' ? body.enabled : current.enabled,
       ttl: Number.isInteger(body.codeTtlMinutes) ? body.codeTtlMinutes : current.code_ttl_minutes,
@@ -88,7 +88,7 @@ export function emailVerificationRoutes(
       `UPDATE email_verification_settings
        SET enabled=$1,code_ttl_minutes=$2,resend_cooldown_seconds=$3,
            max_attempts=$4,email_subject=$5,email_template_text=$6,updated_at=now()
-       WHERE id=1
+       WHERE id=true
        RETURNING enabled,code_ttl_minutes,resend_cooldown_seconds,max_attempts,
                  email_subject,email_template_text,updated_at`,
       [next.enabled,next.ttl,next.cooldown,next.attempts,next.subject,next.template]
