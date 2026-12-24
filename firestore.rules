@@ -10,7 +10,7 @@ service cloud.firestore {
       return signedIn() && (
         isAdmin()
         || post.authorId == request.auth.uid
-        || (post.moderationStatus != 'hidden' && (post.audience == 'public' || !('audience' in post)))
+        || ((!('moderationStatus' in post) || post.moderationStatus != 'hidden') && (post.audience == 'public' || !('audience' in post)))
       );
     }
 
@@ -24,7 +24,7 @@ service cloud.firestore {
       allow read: if signedIn() && (
         isAdmin()
         || resource.data.authorId == request.auth.uid
-        || (resource.data.moderationStatus != 'hidden' && (resource.data.audience == 'public' || !('audience' in resource.data)))
+        || ((!('moderationStatus' in resource.data) || resource.data.moderationStatus != 'hidden') && (resource.data.audience == 'public' || !('audience' in resource.data)))
       );
       allow create: if signedIn()
         && request.resource.data.authorId == request.auth.uid
