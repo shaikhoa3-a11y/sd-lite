@@ -341,6 +341,49 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
+  Future<void> _chooseCommentReaction(String postId, String commentId, String? current) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('اختر تفاعلك مع التعليق', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            for (final reaction in postReactions)
+              ListTile(
+                leading: Text(reaction['emoji']!, style: const TextStyle(fontSize: 27)),
+                title: Text(reaction['label']!),
+                trailing: current == reaction['id'] ? const Icon(Icons.check_circle, color: navy) : null,
+                onTap: () => Navigator.pop(ctx, reaction['id']),
+              ),
+            if (current != null)
+              TextButton.icon(onPressed: () => Navigator.pop(ctx, 'remove'), icon: const Icon(Icons.close), label: const Text('إزالة التفاعل')),
+          ]),
+        )),
+      ),
+    );
+    if (selected == null) return;
+    final ref = FirebaseFirestore.instance.collection('posts').doc(postId)
+        .collection('comments').doc(commentId).collection('reactions').doc(widget.uid);
+    try {
+      if (selected == 'remove') {
+        await ref.delete();
+      } else {
+        final reaction = postReactions.firstWhere((r) => r['id'] == selected);
+        await ref.set({
+          'userId': widget.uid,
+          'type': reaction['id'],
+          'emoji': reaction['emoji'],
+          'label': reaction['label'],
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (_) {
+      if (mounted) info('تعذر حفظ التفاعل', 'تحقق من نشر قواعد Firestore الجديدة ثم حاول مرة أخرى.');
+    }
+  }
+
   Future<void> _showComments(String postId) async {
     final controller = TextEditingController();
     await showModalBottomSheet<void>(
@@ -363,10 +406,41 @@ class _MainPageState extends State<MainPage> {
                   if (items.isEmpty) return const Center(child: Text('لا توجد تعليقات بعد.'));
                   return ListView.builder(itemCount: items.length, itemBuilder: (context, i) {
                     final c = items[i].data();
-                    return ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.person)),
-                      title: Text((c['authorName'] ?? 'مستخدم').toString()),
-                      subtitle: Text((c['body'] ?? '').toString()),
+                    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance.collection('posts').doc(postId)
+                          .collection('comments').doc(items[i].id).collection('reactions').snapshots(),
+                      builder: (context, reactionSnap) {
+                        final reactionDocs = reactionSnap.data?.docs ?? [];
+                        final mine = reactionDocs.where((d) => d.id == widget.uid);
+                        final myReaction = mine.isEmpty ? null : (mine.first.data()['type'] ?? '').toString();
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            ListTile(
+                              leading: const CircleAvatar(child: Icon(Icons.person)),
+                              title: Text((c['authorName'] ?? 'مستخدم').toString()),
+                              subtitle: Text((c['body'] ?? '').toString()),
+                              dense: true,
+                            ),
+                            Row(children: [
+                              TextButton(
+                                onPressed: () => _chooseCommentReaction(postId, items[i].id, myReaction),
+                                child: Text(
+                                  myReaction == null ? 'تفاعل' : "${postReactions.firstWhere((r) => r['id'] == myReaction, orElse: () => postReactions.first)['emoji']} ${postReactions.firstWhere((r) => r['id'] == myReaction, orElse: () => postReactions.first)['label']}",
+                                  style: TextStyle(color: myReaction == null ? Colors.black54 : navy, fontSize: 12),
+                                ),
+                              ),
+                              if (reactionDocs.isNotEmpty)
+                                Expanded(child: Wrap(spacing: 5, children: [
+                                  for (final reaction in postReactions)
+                                    if (reactionDocs.where((d) => d.data()['type'] == reaction['id']).isNotEmpty)
+                                      Text("${reaction['emoji']} ${reactionDocs.where((d) => d.data()['type'] == reaction['id']).length}", style: const TextStyle(fontSize: 11)),
+                                ])),
+                            ]),
+                            const Divider(height: 4),
+                          ]),
+                        );
+                      },
                     );
                   });
                 },
