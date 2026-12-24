@@ -34,14 +34,16 @@ service cloud.firestore {
         && (!('audience' in request.resource.data) || request.resource.data.audience in ['public', 'onlyMe']);
       allow update: if (
         signedIn() && resource.data.authorId == request.auth.uid
+        && (!('moderationStatus' in resource.data) || resource.data.moderationStatus != 'hidden')
         && request.resource.data.authorId == resource.data.authorId
         && request.resource.data.audience in ['public', 'onlyMe']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'audience', 'editedAt'])
       ) || (
         isAdmin()
         && request.resource.data.moderationStatus == 'hidden'
+        && request.resource.data.audience == 'onlyMe'
         && request.resource.data.moderatedBy == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moderationStatus', 'moderatedAt', 'moderatedBy'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moderationStatus', 'audience', 'moderatedAt', 'moderatedBy'])
       );
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
 
