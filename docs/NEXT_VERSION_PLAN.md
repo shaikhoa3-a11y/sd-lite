@@ -64,6 +64,15 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 - The current app already contains text posts, edit/delete, public/private audience, reactions, comments/replies, text stories, friend requests, follow lists, search, text direct/group chats, and in-app notifications.
 - The consolidated work adds an owner-gated report moderation screen, soft-hiding reported posts, and a blocked-users screen with unblock support.
 - Admin membership is intentionally not self-service: Firestore rules recognize only a document at `admins/{userUid}`. The client cannot create or edit this collection. After signing in, copy the account UID from Profile and have the project owner create a document with that exact UID in Firestore Console. This is the trusted manual owner bootstrap; never create admin status from a normal client write.
+
+### One-time owner setup (required before opening the moderation dashboard)
+1. Sign in to ZUNO and open **حسابي**; tap **معرّف حسابك** to copy the UID.
+2. In Firebase Console, open Firestore Database → Data and create collection `admins`.
+3. Create a document whose document ID is the copied UID. Add a string field `role` with value `owner` (optional metadata; document existence is the permission check).
+4. Open the repository's `firestore.rules`, copy the complete file into Firestore Database → Rules, and Publish.
+5. Reopen ZUNO. The **لوحة إدارة ZUNO** entry appears in the profile for that UID.
+
+Only trusted project owners should create documents in `admins`. Do not add a public registration flow or allow client writes to this collection.
 - The Firestore rules file in this repository must be published in Firebase Console before the moderation screen and tightened group-management rules can be used. No billing or Blaze upgrade is needed for this manual setup.
 - The current Android workflow runs `flutter analyze` before creating the debug APK. A successful CI build does not replace two-account functional testing or a production signing review.
 
