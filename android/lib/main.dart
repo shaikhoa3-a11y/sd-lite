@@ -745,39 +745,91 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   Widget _postAction(IconData icon, String label, Color color, VoidCallback action) => TextButton.icon(onPressed: action, icon: Icon(icon, size: 19, color: color), label: Text(label, style: TextStyle(color: color, fontSize: 12)));
   Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: navy), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
-  Widget profile() => ListView(padding: const EdgeInsets.all(20), children: [
-    const SizedBox(height: 24),
-    CircleAvatar(radius: 46, backgroundColor: navy, child: Text(widget.user.characters.first, style: const TextStyle(fontSize: 38, color: Colors.white, fontWeight: FontWeight.bold))),
-    const SizedBox(height: 14),
-    Text(widget.user, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-    const Text('عضو في SD Lite', textAlign: TextAlign.center),
-    const SizedBox(height: 24),
-    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('users').doc(widget.uid).snapshots(),
-      builder: (context, snapshot) {
-        final show = snapshot.data?.data()?['showOnlineStatus'] != false;
-        return Card(color: Colors.white, child: Column(children: [
+  Future<void> _editProfile(Map<String, dynamic> data) async {
+    final fields = <String, TextEditingController>{
+      'displayName': TextEditingController(text: (data['displayName'] ?? widget.user).toString()),
+      'nickname': TextEditingController(text: (data['nickname'] ?? '').toString()),
+      'bio': TextEditingController(text: (data['bio'] ?? '').toString()),
+      'birthday': TextEditingController(text: (data['birthday'] ?? '').toString()),
+      'alternateEmail': TextEditingController(text: (data['alternateEmail'] ?? '').toString()),
+      'phone': TextEditingController(text: (data['phone'] ?? '').toString()),
+      'hobbies': TextEditingController(text: (data['hobbies'] ?? '').toString()),
+    };
+    final labels = {'displayName':'الاسم','nickname':'الكنية','bio':'السيرة الذاتية','birthday':'تاريخ الميلاد','alternateEmail':'بريد إلكتروني إضافي','phone':'رقم الهاتف','hobbies':'الهوايات'};
+    final save = await showDialog<bool>(context: context, builder: (ctx) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: const Text('تعديل الملف الشخصي'),
+        content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [for (final entry in fields.entries) Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: TextField(
+              controller: entry.value,
+              maxLines: entry.key == 'bio' || entry.key == 'hobbies' ? 3 : 1,
+              keyboardType: entry.key == 'alternateEmail' ? TextInputType.emailAddress : entry.key == 'phone' ? TextInputType.phone : TextInputType.text,
+              decoration: InputDecoration(labelText: labels[entry.key], border: const OutlineInputBorder()),
+            ),
+          )],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+        ],
+      ),
+    ));
+    if (save == true) {
+      try {
+        final updates = <String, dynamic>{for (final e in fields.entries) e.key: e.value.text.trim(), 'updatedAt': FieldValue.serverTimestamp()};
+        await FirebaseFirestore.instance.collection('users').doc(widget.uid).set(updates, SetOptions(merge: true));
+        final newName = fields['displayName']!.text.trim();
+        if (newName.length >= 2 && newName != widget.user) {
+          await FirebaseAuth.instance.currentUser?.updateDisplayName(newName);
+          if (mounted) info('تم الحفظ', 'تم تحديث بيانات الملف الشخصي. سجّل الخروج والدخول لتحديث الاسم في جميع أجزاء التطبيق.');
+        } else if (mounted) info('تم الحفظ', 'تم حفظ بيانات الملف الشخصي.');
+      } catch (_) {
+        if (mounted) info('تعذر الحفظ', 'تحقق من اتصال الإنترنت ثم حاول مجدداً.');
+      }
+    }
+    for (final c in fields.values) { c.dispose(); }
+  }
+
+  Widget profile() => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    stream: FirebaseFirestore.instance.collection('users').doc(widget.uid).snapshots(),
+    builder: (context, snapshot) {
+      final data = snapshot.data?.data() ?? <String, dynamic>{};
+      final show = data['showOnlineStatus'] != false;
+      final displayName = (data['displayName'] ?? widget.user).toString();
+      return ListView(padding: const EdgeInsets.all(20), children: [
+        const SizedBox(height: 20),
+        CircleAvatar(radius: 46, backgroundColor: navy, child: Text(displayName.isNotEmpty ? displayName.characters.first : 'ش', style: const TextStyle(fontSize: 38, color: Colors.white, fontWeight: FontWeight.bold))),
+        const SizedBox(height: 14),
+        Text(displayName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        if ((data['nickname'] ?? '').toString().isNotEmpty) Text((data['nickname']).toString(), textAlign: TextAlign.center),
+        if ((data['bio'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(data['bio'].toString(), textAlign: TextAlign.center)),
+        const Text('عضو في SD Lite', textAlign: TextAlign.center),
+        const SizedBox(height: 24),
+        Card(color: Colors.white, child: Column(children: [
+          ListTile(leading: const Icon(Icons.edit), title: const Text('تعديل الملف الشخصي'), subtitle: const Text('الاسم والكنية والسيرة والميلاد والبريد والهاتف والهوايات'), onTap: () => _editProfile(data)),
+          const Divider(height: 1),
           SwitchListTile(
             secondary: const Icon(Icons.visibility_outlined),
             title: const Text('إظهار حالة الظهور'),
             subtitle: Text(show ? 'يمكن للآخرين معرفة أنك متصل وآخر ظهور لك' : 'لن تظهر حالة اتصالك أو آخر ظهورك للآخرين'),
-            value: show,
-            onChanged: _updatePresence,
+            value: show, onChanged: _updatePresence,
           ),
           const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.edit), title: const Text('تعديل الملف الشخصي'), onTap: () => info('الملف الشخصي','تعديل البيانات يحتاج إلى ربط الحساب بالخادم.')),
-          const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => info('المتابعة','ستتوفر هذه القائمة عند ربط الخادم.')),
+          ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => info('المتابعة','إدارة الأصدقاء والمتابعة ستكون ضمن المرحلة التالية.')),
           const Divider(height: 1),
           ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () async {
             await _markOffline();
             await FirebaseAuth.instance.signOut();
             if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false);
           }),
-        ]));
-      },
-    ),
-  ]);
+        ])),
+      ]);
+    },
+  );
 }
 
 
