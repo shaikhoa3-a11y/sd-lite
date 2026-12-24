@@ -110,7 +110,7 @@ class _LoginPageState extends State<LoginPage> {
         const Text('لن تتمكن من الدخول قبل تأكيد بريدك الإلكتروني.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
       ]))))))
     ),
-  ));
+  );
 }
 
 class MainPage extends StatefulWidget {
