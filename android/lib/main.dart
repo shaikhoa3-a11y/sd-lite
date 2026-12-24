@@ -597,7 +597,7 @@ class _MainPageState extends State<MainPage> {
           onLongPress: () => _chooseReaction(postId, myReaction),
         )),
         Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => _showComments(postId))),
-        Expanded(child: _postAction(Icons.reply, 'مشاركة', Colors.black54, () => _sharePost(postId, author, body))),
+        Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => _sharePost(postId, author, body))),
       ]),
     ]));
           },
@@ -643,4 +643,198 @@ class _MainPageState extends State<MainPage> {
       const Divider(height: 1), ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () async { await FirebaseAuth.instance.signOut(); if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false); }),
     ]))
   ]);
+}
+
+
+class ChatPage extends StatefulWidget {
+  const ChatPage({
+    super.key,
+    required this.myUid,
+    required this.myName,
+    required this.otherUid,
+    required this.otherName,
+  });
+
+  final String myUid;
+  final String myName;
+  final String otherUid;
+  final String otherName;
+
+  @override
+  State<ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<ChatPage> {
+  final TextEditingController _messageController = TextEditingController();
+  bool _sending = false;
+  late final String _conversationId;
+  late final DocumentReference<Map<String, dynamic>> _conversationRef;
+
+  @override
+  void initState() {
+    super.initState();
+    final ids = [widget.myUid, widget.otherUid]..sort();
+    _conversationId = ids.join('_');
+    _conversationRef = FirebaseFirestore.instance
+        .collection('conversations').doc(_conversationId);
+    _ensureConversation();
+  }
+
+  Future<void> _ensureConversation() async {
+    try {
+      await _conversationRef.set({
+        'memberIds': [widget.myUid, widget.otherUid]..sort(),
+        'memberNames': {
+          widget.myUid: widget.myName,
+          widget.otherUid: widget.otherName,
+        },
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح المحادثة. تحقق من قواعد Firestore.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _sendMessage() async {
+    final body = _messageController.text.trim();
+    if (body.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    _messageController.clear();
+    try {
+      await _conversationRef.set({
+        'memberIds': [widget.myUid, widget.otherUid]..sort(),
+        'memberNames': {
+          widget.myUid: widget.myName,
+          widget.otherUid: widget.otherName,
+        },
+        'lastMessage': body,
+        'lastSenderId': widget.myUid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await _conversationRef.collection('messages').add({
+        'senderId': widget.myUid,
+        'senderName': widget.myName,
+        'body': body,
+        'createdAt': FieldValue.serverTimestamp(),
+        'readBy': [widget.myUid],
+      });
+    } catch (_) {
+      _messageController.text = body;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لم تُرسل الرسالة. تحقق من اتصال الإنترنت وقواعد Firestore.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: pageBg,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          title: Row(children: [
+            const CircleAvatar(child: Icon(Icons.person)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(widget.otherName,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+          ]),
+        ),
+        body: Column(children: [
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _conversationRef.collection('messages')
+                  .orderBy('createdAt').snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const Center(child: Text('تعذر تحميل الرسائل. راجع قواعد Firestore.'));
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final messages = snapshot.data!.docs;
+                if (messages.isEmpty) {
+                  return const Center(child: Text('ابدأ المحادثة برسالة ترحيب 👋'));
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: messages.length,
+                  itemBuilder: (context, index) {
+                    final data = messages[index].data();
+                    final mine = data['senderId'] == widget.myUid;
+                    return Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * .78,
+                        ),
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: mine ? const Color(0xFFD9FDD3) : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text((data['body'] ?? '').toString(),
+                            style: const TextStyle(fontSize: 15, height: 1.4)),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _messageController,
+                    minLines: 1,
+                    maxLines: 5,
+                    textInputAction: TextInputAction.newline,
+                    decoration: InputDecoration(
+                      hintText: 'اكتب رسالة...',
+                      filled: true,
+                      fillColor: pageBg,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  onPressed: _sending ? null : _sendMessage,
+                  icon: _sending
+                      ? const SizedBox(width: 20, height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.send, color: navy),
+                ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
