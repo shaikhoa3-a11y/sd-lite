@@ -1021,6 +1021,30 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false);
           }),
         ])),
+        const SizedBox(height: 16),
+        const Text('منشوراتي الخاصة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('posts').where('authorId', isEqualTo: widget.uid).snapshots(),
+          builder: (context, privateSnap) {
+            final own = privateSnap.data?.docs.where((d) => d.data()['audience'] == 'onlyMe').toList() ?? [];
+            if (own.isEmpty) return const Padding(padding: EdgeInsets.all(12), child: Text('لا توجد منشورات خاصة.'));
+            return Column(children: [
+              for (final post in own)
+                Card(color: Colors.white, child: ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: Text((post.data()['body'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis),
+                  subtitle: const Text('أنا فقط'),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (v) => v == 'edit' ? _editPost(post.id, post.data()) : _deletePost(post.id),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('تعديل')),
+                      PopupMenuItem(value: 'delete', child: Text('حذف')),
+                    ],
+                  ),
+                )),
+            ]);
+          },
+        ),
       ]);
     },
   );
@@ -1070,7 +1094,7 @@ class _SearchPageState extends State<SearchPage> {
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: FirebaseFirestore.instance.collection('users').snapshots(),
             builder: (context, userSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance.collection('posts').orderBy('createdAt', descending: true).snapshots(),
+              stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').orderBy('createdAt', descending: true).snapshots(),
               builder: (context, postSnap) {
                 if (userSnap.hasError || postSnap.hasError) return const Center(child: Text('تعذر تنفيذ البحث. تحقق من اتصال الإنترنت وقواعد Firestore.'));
                 if (!userSnap.hasData || !postSnap.hasData) return const Center(child: CircularProgressIndicator());
