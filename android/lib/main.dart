@@ -1037,7 +1037,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             value: show, onChanged: _updatePresence,
           ),
           const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => info('المتابعة','إدارة الأصدقاء والمتابعة ستكون ضمن المرحلة التالية.')),
+          ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: widget.uid)))),
           const Divider(height: 1),
           ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () async {
             await _markOffline();
@@ -1113,6 +1113,13 @@ class _FriendsPageState extends State<FriendsPage> {
       }
     } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تنفيذ الطلب. تحقق من قواعد Firestore.'))); }
   }
+  Future<void> _removeFriend(String otherUid) async {
+    final ids=[widget.uid,otherUid]..sort();
+    try {
+      await FirebaseFirestore.instance.collection('friendships').doc('${ids[0]}_${ids[1]}').delete();
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حذف الصديق.')));
+    } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر حذف الصديق.'))); }
+  }
   Future<void> _toggleFollow(String target,String targetName,bool following) async {
     final ref=FirebaseFirestore.instance.collection('follows').doc('${widget.uid}_$target');
     try {
@@ -1146,7 +1153,7 @@ class _FriendsPageState extends State<FriendsPage> {
             )),
             const Padding(padding:EdgeInsets.fromLTRB(16,18,16,8),child:Text('أصدقائي',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
             if(friendIds.isEmpty) const Padding(padding:EdgeInsets.symmetric(horizontal:16,vertical:6),child:Text('لم تضف أصدقاء بعد.')),
-            for(final p in users.where((u)=>friendIds.contains(u.id))) ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text((p.data()['displayName']??'مستخدم').toString()),subtitle:const Text('صديق')),
+            for(final p in users.where((u)=>friendIds.contains(u.id))) ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text((p.data()['displayName']??'مستخدم').toString()),subtitle:const Text('صديق'),trailing:IconButton(tooltip:'إزالة الصديق',icon:const Icon(Icons.person_remove_alt_1),onPressed:()=>_removeFriend(p.id))),
             const Padding(padding:EdgeInsets.fromLTRB(16,18,16,8),child:Text('اكتشف أشخاصاً',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
             for(final p in users.where((u)=>!friendIds.contains(u.id)))
               StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
@@ -1175,6 +1182,39 @@ class _FriendsPageState extends State<FriendsPage> {
       ),
     ),
   );
+}
+
+
+class FollowListsPage extends StatelessWidget {
+  const FollowListsPage({super.key,required this.uid});
+  final String uid;
+  @override
+  Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
+    backgroundColor:pageBg,appBar:AppBar(backgroundColor:Colors.white,title:const Text('المتابعون والمتابَعون')),
+    body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream:FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:uid).snapshots(),
+      builder:(context,following)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+        stream:FirebaseFirestore.instance.collection('follows').where('followingId',isEqualTo:uid).snapshots(),
+        builder:(context,followers)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+          stream:FirebaseFirestore.instance.collection('users').snapshots(),
+          builder:(context,users){
+            if(following.hasError||followers.hasError||users.hasError)return const Center(child:Text('تعذر تحميل قوائم المتابعة.'));
+            if(!following.hasData||!followers.hasData||!users.hasData)return const Center(child:CircularProgressIndicator());
+            final people={for(final p in users.data!.docs)p.id:p};
+            final followingIds=following.data!.docs.map((d)=>(d.data()['followingId']??'').toString()).toSet();
+            final followerIds=followers.data!.docs.map((d)=>(d.data()['followerId']??'').toString()).toSet();
+            return ListView(children:[
+              Padding(padding:const EdgeInsets.all(14),child:Text('أتابع (${followingIds.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),
+              for(final id in followingIds) if(people[id]!=null) ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text((people[id]!.data()['displayName']??'مستخدم').toString()),subtitle:const Text('أتابعه')),
+              const Divider(),
+              Padding(padding:const EdgeInsets.all(14),child:Text('يتابعونني (${followerIds.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),
+              for(final id in followerIds) if(people[id]!=null) ListTile(leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text((people[id]!.data()['displayName']??'مستخدم').toString()),subtitle:const Text('يتابعني')),
+            ]);
+          },
+        ),
+      ),
+    ),
+  ));
 }
 
 class NotificationsPage extends StatelessWidget {
