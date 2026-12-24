@@ -6,6 +6,13 @@ import 'package:share_plus/share_plus.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
+const postReactions = <Map<String, String>>[
+  {'id': 'zabet', 'label': 'ظابط', 'emoji': '🫶'},
+  {'id': 'support', 'label': 'ادعمه', 'emoji': '🫂'},
+  {'id': 'sad', 'label': 'احزنني', 'emoji': '😭'},
+  {'id': 'angry', 'label': 'شينة منك', 'emoji': '😡'},
+  {'id': 'cold', 'label': 'شتّت', 'emoji': '🥶'},
+];
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
@@ -278,6 +285,49 @@ class _MainPageState extends State<MainPage> {
   }
 
 
+  Future<void> _chooseReaction(String postId, String? current) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('اختر تفاعلك', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            for (final reaction in postReactions)
+              ListTile(
+                leading: Text(reaction['emoji']!, style: const TextStyle(fontSize: 27)),
+                title: Text(reaction['label']!),
+                trailing: current == reaction['id'] ? const Icon(Icons.check_circle, color: navy) : null,
+                onTap: () => Navigator.pop(ctx, reaction['id']),
+              ),
+            if (current != null)
+              TextButton.icon(onPressed: () => Navigator.pop(ctx, 'remove'), icon: const Icon(Icons.close), label: const Text('إزالة التفاعل')),
+          ]),
+        )),
+      ),
+    );
+    if (selected == null) return;
+    final ref = FirebaseFirestore.instance.collection('posts').doc(postId).collection('reactions').doc(widget.uid);
+    try {
+      if (selected == 'remove') {
+        await ref.delete();
+      } else {
+        final reaction = postReactions.firstWhere((r) => r['id'] == selected);
+        await ref.set({
+          'userId': widget.uid,
+          'type': reaction['id'],
+          'emoji': reaction['emoji'],
+          'label': reaction['label'],
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (_) {
+      if (mounted) info('تعذر حفظ التفاعل', 'تحقق من نشر قواعد Firestore الجديدة ثم حاول مرة أخرى.');
+    }
+  }
+
   Future<void> _sharePost(String postId, String author, String body) async {
     try {
       await FirebaseFirestore.instance.collection('posts').doc(postId)
@@ -361,7 +411,13 @@ class _MainPageState extends State<MainPage> {
         final likeDocs = likesSnapshot.data?.docs ?? [];
         final liked = likeDocs.any((d) => d.id == widget.uid);
         final likes = likeDocs.length.toString();
-        return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('reactions').snapshots(),
+          builder: (context, reactionsSnapshot) {
+            final reactionDocs = reactionsSnapshot.data?.docs ?? [];
+            final mine = reactionDocs.where((d) => d.id == widget.uid);
+            final myReaction = mine.isEmpty ? null : (mine.first.data()['type'] ?? '').toString();
+            return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         CircleAvatar(radius: 21, backgroundColor: navy, child: Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
         const SizedBox(width: 9), Expanded(child: Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
@@ -376,6 +432,14 @@ class _MainPageState extends State<MainPage> {
           builder: (context, sharesSnap) => Row(children: [
             const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5),
             Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            if (reactionDocs.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Flexible(child: Wrap(spacing: 4, children: [
+                for (final reaction in postReactions)
+                  if (reactionDocs.where((d) => d.data()['type'] == reaction['id']).isNotEmpty)
+                    Text("${reaction['emoji']} ${reactionDocs.where((d) => d.data()['type'] == reaction['id']).length}", style: const TextStyle(fontSize: 11)),
+              ])),
+            ],
             const Spacer(),
             Text('${commentsSnap.data?.docs.length ?? 0} تعليق', style: const TextStyle(color: Colors.black54, fontSize: 12)),
             const SizedBox(width: 12),
@@ -386,10 +450,20 @@ class _MainPageState extends State<MainPage> {
       const Divider(height: 18),
       Row(children: [
         Expanded(child: _postAction(liked ? Icons.thumb_up : Icons.thumb_up_outlined, liked ? 'أعجبك' : 'إعجاب', liked ? const Color(0xFF1877F2) : Colors.black54, () => _toggleLike(postId, liked))),
+        Expanded(child: TextButton(
+          onPressed: () => _chooseReaction(postId, myReaction),
+          child: Text(
+            myReaction == null ? 'تفاعل' : "${postReactions.firstWhere((r) => r['id'] == myReaction, orElse: () => postReactions.first)['emoji']} ${postReactions.firstWhere((r) => r['id'] == myReaction, orElse: () => postReactions.first)['label']}",
+            style: TextStyle(color: myReaction == null ? Colors.black54 : navy, fontSize: 12, fontWeight: FontWeight.w600),
+            textAlign: TextAlign.center,
+          ),
+        )),
         Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => _showComments(postId))),
         Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => _sharePost(postId, author, body))),
       ]),
     ]));
+          },
+        );
       },
     );
   }
