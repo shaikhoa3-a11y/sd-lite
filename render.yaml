@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: sd-lite-api
+    runtime: node
+    region: frankfurt
+    plan: 0.5c-512mb
+    buildCommand: npm --prefix backend install && npm --prefix backend run build
+    startCommand: npm --prefix backend run migrate:prod && npm --prefix backend start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sd-lite-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: VERIFICATION_HMAC_SECRET
+        generateValue: true
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+databases:
+  - name: sd-lite-db
+    databaseName: sd_lite
+    user: sd_lite
+    region: frankfurt
+    plan: 0.1c-256mb
