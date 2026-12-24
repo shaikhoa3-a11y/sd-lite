@@ -1156,6 +1156,70 @@ class _SearchPageState extends State<SearchPage> {
 }
 
 
+
+Future<void> _showMessageActions(
+  BuildContext context,
+  DocumentSnapshot<Map<String, dynamic>> message,
+  String currentUid,
+) async {
+  if (message.data()?['senderId'] != currentUid) return;
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    builder: (ctx) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('تعديل الرسالة'), onTap: () => Navigator.pop(ctx, 'edit')),
+        ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: const Text('حذف الرسالة'), onTap: () => Navigator.pop(ctx, 'delete')),
+      ])),
+    ),
+  );
+  if (action == 'edit') {
+    final controller = TextEditingController(text: (message.data()?['body'] ?? '').toString());
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تعديل الرسالة'),
+          content: TextField(controller: controller, autofocus: true, maxLines: 4, maxLength: 5000),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('حفظ')),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (updated == null || updated.isEmpty) return;
+    try {
+      await message.reference.update({'body': updated, 'editedAt': FieldValue.serverTimestamp()});
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تعديل الرسالة. تحقق من قواعد Firestore.')));
+    }
+  } else if (action == 'delete') {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف الرسالة؟'),
+          content: const Text('سيتم حذف الرسالة من المحادثة.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await message.reference.delete();
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر حذف الرسالة. تحقق من قواعد Firestore.')));
+    }
+  }
+}
+
 class GroupChatPage extends StatefulWidget {
   const GroupChatPage({super.key, required this.conversationId, required this.groupName, required this.myUid, required this.myName});
   final String conversationId, groupName, myUid, myName;
@@ -1212,14 +1276,19 @@ class _GroupChatPageState extends State<GroupChatPage> {
             for (final d in docs)
               Align(
                 alignment: d.data()['senderId'] == widget.myUid ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-                  margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(color: d.data()['senderId'] == widget.myUid ? const Color(0xFFD9FDD3) : Colors.white, borderRadius: BorderRadius.circular(14)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (d.data()['senderId'] != widget.myUid) Text((d.data()['senderName'] ?? 'عضو').toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: navy)),
-                    Text((d.data()['body'] ?? '').toString()),
-                  ]),
+                child: GestureDetector(
+                  onLongPress: d.data()['senderId'] == widget.myUid
+                      ? () => _showMessageActions(context, d, widget.myUid) : null,
+                  child: Container(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+                    margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: d.data()['senderId'] == widget.myUid ? const Color(0xFFD9FDD3) : Colors.white, borderRadius: BorderRadius.circular(14)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (d.data()['senderId'] != widget.myUid) Text((d.data()['senderName'] ?? 'عضو').toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: navy)),
+                      Text((d.data()['body'] ?? '').toString()),
+                      if (d.data()['editedAt'] != null) const Text('تم التعديل', style: TextStyle(fontSize: 10, color: Colors.black45)),
+                    ]),
+                  ),
                 ),
               ),
           ]);
@@ -1376,28 +1445,32 @@ class _ChatPageState extends State<ChatPage> {
                     final mine = data['senderId'] == widget.myUid;
                     return Align(
                       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * .78,
-                        ),
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                        decoration: BoxDecoration(
-                          color: mine ? const Color(0xFFD9FDD3) : Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                          Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 15, height: 1.4)),
-                          if (mine) Padding(
-                            padding: const EdgeInsets.only(top: 3),
-                            child: Text(
-                              List<String>.from(data['readBy'] ?? const []).contains(widget.otherUid)
-                                  ? 'قُرئت'
-                                  : (List<String>.from(data['deliveredTo'] ?? const []).contains(widget.otherUid) ? 'تم الوصول' : 'تم الإرسال'),
-                              style: const TextStyle(fontSize: 10, color: Colors.black54),
-                            ),
+                      child: GestureDetector(
+                        onLongPress: mine ? () => _showMessageActions(context, messages[index], widget.myUid) : null,
+                        child: Container(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * .78,
                           ),
-                        ]),
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: mine ? const Color(0xFFD9FDD3) : Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                            Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 15, height: 1.4)),
+                            if (data['editedAt'] != null) const Text('تم التعديل', style: TextStyle(fontSize: 10, color: Colors.black45)),
+                            if (mine) Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
+                                List<String>.from(data['readBy'] ?? const []).contains(widget.otherUid)
+                                    ? 'قُرئت'
+                                    : (List<String>.from(data['deliveredTo'] ?? const []).contains(widget.otherUid) ? 'تم الوصول' : 'تم الإرسال'),
+                                style: const TextStyle(fontSize: 10, color: Colors.black54),
+                              ),
+                            ),
+                          ]),
+                        ),
                       ),
                     );
                   },
