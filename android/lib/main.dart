@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
-void main() => runApp(const SDLiteApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(const SDLiteApp());
+}
 
 class SDLiteApp extends StatelessWidget {
   const SDLiteApp({super.key});
@@ -24,9 +30,64 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final form = GlobalKey<FormState>();
   final name = TextEditingController(), email = TextEditingController(), password = TextEditingController();
-  bool register = false, hide = true;
+  bool register = false, hide = true, busy = false;
+  String message = '';
   @override
   void dispose() { name.dispose(); email.dispose(); password.dispose(); super.dispose(); }
+
+  String authMessage(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'email-already-in-use': return 'هذا البريد مسجل بالفعل.';
+      case 'invalid-email': return 'البريد الإلكتروني غير صحيح.';
+      case 'weak-password': return 'كلمة المرور ضعيفة؛ استخدم 6 أحرف على الأقل.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential': return 'البريد أو كلمة المرور غير صحيحة.';
+      case 'network-request-failed': return 'تحقق من اتصال الإنترنت وحاول مجدداً.';
+      case 'too-many-requests': return 'محاولات كثيرة. انتظر قليلاً ثم حاول.';
+      default: return 'تعذر إكمال العملية. (' + e.code + ')';
+    }
+  }
+
+  Future<void> submit() async {
+    if (busy || !form.currentState!.validate()) return;
+    setState(() { busy = true; message = ''; });
+    try {
+      final mail = email.text.trim();
+      if (register) {
+        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: mail, password: password.text);
+        await credential.user?.updateDisplayName(name.text.trim());
+        await credential.user?.sendEmailVerification();
+        await FirebaseAuth.instance.signOut();
+        if (mounted) setState(() {
+          register = false;
+          message = 'أنشأنا حسابك وأرسلنا رابط التحقق إلى بريدك. افتح الرسالة واضغط الرابط، ثم سجّل الدخول.';
+        });
+      } else {
+        final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(email: mail, password: password.text);
+        await credential.user?.reload();
+        final user = FirebaseAuth.instance.currentUser;
+        if (user == null || !user.emailVerified) {
+          await user?.sendEmailVerification();
+          await FirebaseAuth.instance.signOut();
+          if (mounted) setState(() => message = 'يجب تأكيد بريدك أولاً. أرسلنا رابط تحقق جديداً إلى بريدك.');
+          return;
+        }
+        if (mounted) {
+          Navigator.pushReplacement(context, MaterialPageRoute(
+            builder: (_) => MainPage(user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم SD Lite'),
+          ));
+        }
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => message = authMessage(e));
+    } catch (_) {
+      if (mounted) setState(() => message = 'حدث خطأ غير متوقع. تحقق من الإنترنت وحاول مرة أخرى.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     backgroundColor: Colors.white,
@@ -41,12 +102,14 @@ class _LoginPageState extends State<LoginPage> {
         TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: 'name@example.com'), validator: (v) => v == null || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim()) ? 'أدخل بريداً صحيحاً' : null),
         const SizedBox(height: 14), const Text('كلمة المرور'),
         TextFormField(controller: password, obscureText: hide, decoration: InputDecoration(hintText: '6 أحرف على الأقل', suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide), icon: Icon(hide ? Icons.visibility : Icons.visibility_off))), validator: (v) => v == null || v.length < 6 ? 'كلمة المرور قصيرة' : null),
-        const SizedBox(height: 22), FilledButton(style: FilledButton.styleFrom(backgroundColor: navy, padding: const EdgeInsets.all(16)), onPressed: () {
-          if (form.currentState!.validate()) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MainPage(user: register && name.text.trim().isNotEmpty ? name.text.trim() : 'مستخدم SD Lite')));
-        }, child: Text(register ? 'متابعة إلى التطبيق التجريبي' : 'دخول إلى التطبيق التجريبي')),
-        TextButton(onPressed: () => setState(() => register = !register), child: Text(register ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً')),
-        const Text('نسخة معاينة: الحسابات والبريد الإلكتروني الحقيقيان يحتاجان إلى ربط الخادم.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
-      ])))))),
+        const SizedBox(height: 18),
+        if (message.isNotEmpty) Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFEAF3EE), borderRadius: BorderRadius.circular(10)), child: Text(message, style: const TextStyle(height: 1.5))),
+        const SizedBox(height: 12),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: navy, padding: const EdgeInsets.all(16)), onPressed: busy ? null : submit, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(register ? 'إنشاء الحساب وإرسال التحقق' : 'تسجيل الدخول')),
+        TextButton(onPressed: busy ? null : () => setState(() { register = !register; message = ''; }), child: Text(register ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً')),
+        const Text('لن تتمكن من الدخول قبل تأكيد بريدك الإلكتروني.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+      ]))))))
+    ),
   ));
 }
 
