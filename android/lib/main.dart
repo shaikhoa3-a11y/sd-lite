@@ -565,6 +565,19 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     ]),
     const SizedBox(height: 6), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
   ]));
+  Future<void> _notifyPostOwner(String postId, String type, String body) async {
+    try {
+      final post = await FirebaseFirestore.instance.collection('posts').doc(postId).get();
+      final authorId = (post.data()?['authorId'] ?? '').toString();
+      if (authorId.isEmpty || authorId == widget.uid) return;
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'recipientId': authorId, 'actorId': widget.uid, 'actorName': widget.user,
+        'type': type, 'body': body, 'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+  }
+
   Future<void> _toggleLike(String postId, bool liked) async {
     final post = FirebaseFirestore.instance.collection('posts').doc(postId);
     final likeRef = post.collection('likes').doc(widget.uid);
@@ -576,6 +589,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         await likeRef.delete();
       } else {
         await likeRef.set({'userId': widget.uid, 'createdAt': FieldValue.serverTimestamp()});
+        await _notifyPostOwner(postId, 'post_reaction', 'أعجب بمنشورك.');
       }
     } catch (_) {
       if (mounted) info('تعذر تسجيل الإعجاب', 'تحقق من قواعد Firestore ثم حاول مجدداً.');
@@ -623,6 +637,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           'label': reaction['label'],
           'createdAt': FieldValue.serverTimestamp(),
         });
+        await _notifyPostOwner(postId, 'post_reaction', 'تفاعل مع منشورك.');
       }
     } catch (_) {
       if (mounted) info('تعذر حفظ التفاعل', 'تحقق من نشر قواعد Firestore الجديدة ثم حاول مرة أخرى.');
@@ -730,6 +745,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       await FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').doc(commentId).collection('replies').add({
         'authorId': widget.uid, 'authorName': widget.user, 'body': body, 'createdAt': FieldValue.serverTimestamp(),
       });
+      await _notifyPostOwner(postId, 'post_comment', 'رد على تعليق في منشورك.');
     } catch (_) { if (mounted) info('تعذر إرسال الرد', 'تحقق من قواعد Firestore ثم حاول مجدداً.'); }
   }
 
@@ -819,6 +835,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                         'body': body,
                         'createdAt': FieldValue.serverTimestamp(),
                       });
+                      await _notifyPostOwner(postId, 'post_comment', 'علّق على منشورك.');
                       controller.clear();
                     } catch (_) {
                       if (mounted) info('تعذر إرسال التعليق', 'قد تحتاج قواعد Firestore إلى التحديث. حاول لاحقاً.');
