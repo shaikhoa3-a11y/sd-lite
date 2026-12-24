@@ -19,7 +19,54 @@ class SDLiteApp extends StatelessWidget {
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: pageBg,
       colorScheme: ColorScheme.fromSeed(seedColor: navy),
       appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Colors.black)),
-    home: const LoginPage(),
+    home: const AuthGate(),
+  );
+}
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  late Future<User?> _session;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = _loadSession();
+  }
+
+  Future<User?> _loadSession() async {
+    final auth = FirebaseAuth.instance;
+    var user = auth.currentUser;
+    if (user == null) return null;
+    await user.reload();
+    user = auth.currentUser;
+    if (user == null || !user.emailVerified) {
+      await auth.signOut();
+      return null;
+    }
+    return user;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<User?>(
+    future: _session,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      final user = snapshot.data;
+      if (user == null) return const LoginPage();
+      return MainPage(
+        uid: user.uid,
+        user: user.displayName?.isNotEmpty == true
+            ? user.displayName!
+            : user.email ?? 'مستخدم SD Lite',
+      );
+    },
   );
 }
 
@@ -245,7 +292,7 @@ class _MainPageState extends State<MainPage> {
     const SizedBox(height: 24), Card(color: Colors.white, child: Column(children: [
       ListTile(leading: const Icon(Icons.edit), title: const Text('تعديل الملف الشخصي'), onTap: () => info('الملف الشخصي','تعديل البيانات يحتاج إلى ربط الحساب بالخادم.')),
       const Divider(height: 1), ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => info('المتابعة','ستتوفر هذه القائمة عند ربط الخادم.')),
-      const Divider(height: 1), ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false)),
+      const Divider(height: 1), ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () async { await FirebaseAuth.instance.signOut(); if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false); }),
     ]))
   ]);
 }
