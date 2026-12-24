@@ -40,7 +40,8 @@ class _AuthGateState extends State<AuthGate> {
 
   Future<User?> _loadSession() async {
     final auth = FirebaseAuth.instance;
-    var user = auth.currentUser;
+    // Wait for Firebase to restore its persisted Android session before reading it.
+    var user = await auth.authStateChanges().first;
     if (user == null) return null;
     await user.reload();
     user = auth.currentUser;
@@ -250,7 +251,7 @@ class _MainPageState extends State<MainPage> {
         else if (docs.isEmpty)
           const Padding(padding: EdgeInsets.all(24), child: Text('لا توجد منشورات بعد. كن أول من يشارك!', textAlign: TextAlign.center))
         else
-          for (final doc in docs) _postCard(doc.data()),
+          for (final doc in docs) _postCard(doc),
       ]);
     },
   );
@@ -262,11 +263,90 @@ class _MainPageState extends State<MainPage> {
     ]),
     const SizedBox(height: 6), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
   ]));
-  Widget _postCard(Map<String, dynamic> p) {
+  Future<void> _toggleLike(String postId, bool liked) async {
+    final ref = FirebaseFirestore.instance.collection('posts').doc(postId).collection('likes').doc(widget.uid);
+    try {
+      if (liked) {
+        await ref.delete();
+      } else {
+        await ref.set({'userId': widget.uid, 'createdAt': FieldValue.serverTimestamp()});
+      }
+    } catch (_) {
+      if (mounted) info('تعذر تسجيل الإعجاب', 'قد تحتاج قواعد Firestore إلى التحديث. حاول لاحقاً.');
+    }
+  }
+
+  Future<void> _showComments(String postId) async {
+    final controller = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: SizedBox(
+            height: MediaQuery.of(ctx).size.height * .72,
+            child: Column(children: [
+              const Padding(padding: EdgeInsets.all(16), child: Text('التعليقات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+              Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').orderBy('createdAt').snapshots(),
+                builder: (context, snap) {
+                  if (snap.hasError) return const Center(child: Text('تعذر تحميل التعليقات. راجع قواعد Firestore.'));
+                  if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                  final items = snap.data!.docs;
+                  if (items.isEmpty) return const Center(child: Text('لا توجد تعليقات بعد.'));
+                  return ListView.builder(itemCount: items.length, itemBuilder: (context, i) {
+                    final c = items[i].data();
+                    return ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.person)),
+                      title: Text((c['authorName'] ?? 'مستخدم').toString()),
+                      subtitle: Text((c['body'] ?? '').toString()),
+                    );
+                  });
+                },
+              )),
+              Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+                Expanded(child: TextField(controller: controller, maxLines: 2, decoration: const InputDecoration(hintText: 'اكتب تعليقاً...', border: OutlineInputBorder()))),
+                IconButton(
+                  icon: const Icon(Icons.send, color: navy),
+                  onPressed: () async {
+                    final body = controller.text.trim();
+                    if (body.isEmpty) return;
+                    try {
+                      await FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').add({
+                        'authorId': widget.uid,
+                        'authorName': widget.user,
+                        'body': body,
+                        'createdAt': FieldValue.serverTimestamp(),
+                      });
+                      controller.clear();
+                    } catch (_) {
+                      if (mounted) info('تعذر إرسال التعليق', 'قد تحتاج قواعد Firestore إلى التحديث. حاول لاحقاً.');
+                    }
+                  },
+                ),
+              ])),
+            ]),
+          ),
+        ),
+      ),
+    );
+    controller.dispose();
+  }
+
+  Widget _postCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final p = doc.data();
+    final postId = doc.id;
     final author = (p['authorName'] ?? 'مستخدم SD Lite').toString();
     final body = (p['body'] ?? '').toString();
-    final likes = (p['likes'] ?? 0).toString();
-    return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('likes').snapshots(),
+      builder: (context, likesSnapshot) {
+        final likeDocs = likesSnapshot.data?.docs ?? [];
+        final liked = likeDocs.any((d) => d.id == widget.uid);
+        final likes = likeDocs.length.toString();
+        return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         CircleAvatar(radius: 21, backgroundColor: navy, child: Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
         const SizedBox(width: 9), Expanded(child: Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
@@ -278,11 +358,13 @@ class _MainPageState extends State<MainPage> {
       ]),
       const Divider(height: 18),
       Row(children: [
-        Expanded(child: _postAction(Icons.thumb_up_outlined, 'إعجاب', Colors.black54, () => info('الإعجابات','سنفعّل الإعجابات في الخطوة التالية.'))),
-        Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => info('التعليقات','سنفعّل التعليقات في الخطوة التالية.'))),
+        Expanded(child: _postAction(liked ? Icons.thumb_up : Icons.thumb_up_outlined, liked ? 'أعجبك' : 'إعجاب', liked ? const Color(0xFF1877F2) : Colors.black54, () => _toggleLike(postId, liked))),
+        Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => _showComments(postId))),
         Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => info('مشاركة','المشاركة ستتوفر لاحقاً.'))),
       ]),
     ]));
+      },
+    );
   }
   Widget _postAction(IconData icon, String label, Color color, VoidCallback action) => TextButton.icon(onPressed: action, icon: Icon(icon, size: 19, color: color), label: Text(label, style: TextStyle(color: color, fontSize: 12)));
   Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: navy), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
