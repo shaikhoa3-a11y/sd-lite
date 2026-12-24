@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { Pool } from 'pg';
 import {
   normalizeEmail, sendEmailVerification, verifyEmailCode
-} from '../services/email-verification';
+} from '../services/email-verification.js';
 
 type AuthRequest = Request & { auth?: { sub: string; roles: string[] } };
 type Middleware = (req: AuthRequest, res: Response, next: (err?: unknown) => void) => void;
