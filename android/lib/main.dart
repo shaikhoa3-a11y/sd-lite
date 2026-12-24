@@ -42,7 +42,7 @@ class _LoginPageState extends State<LoginPage> {
         }, child: Text(register ? 'متابعة إلى التطبيق التجريبي' : 'دخول إلى التطبيق التجريبي')),
         TextButton(onPressed: () => setState(() => register = !register), child: Text(register ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً')),
         const Text('نسخة معاينة: الحسابات والبريد الإلكتروني الحقيقيان يحتاجان إلى ربط الخادم.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
-      ]))))),
+      ])))))),
   ));
 }
 
@@ -89,7 +89,7 @@ class _MainPageState extends State<MainPage> {
     for (int i = 0; i < posts.length; i++) Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(posts[i]['author'] as String, style: const TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 12), Text(posts[i]['body'] as String, style: const TextStyle(fontSize: 16, height: 1.5)), const Divider(),
       Row(children: [TextButton.icon(onPressed: () => setState(() { final liked = !(posts[i]['liked'] as bool); posts[i]['liked'] = liked; posts[i]['likes'] = (posts[i]['likes'] as int) + (liked ? 1 : -1); }), icon: Icon((posts[i]['liked'] as bool) ? Icons.favorite : Icons.favorite_border, color: (posts[i]['liked'] as bool) ? Colors.red : null), label: Text('إعجاب ' + posts[i]['likes'].toString())), const Spacer(), TextButton.icon(onPressed: () => info('التعليقات','التعليقات المتزامنة تحتاج إلى ربط الخادم.'), icon: const Icon(Icons.comment_outlined), label: const Text('تعليق')), IconButton(onPressed: () => info('مشاركة','المشاركة ستتوفر بعد ربط الخدمات.'), icon: const Icon(Icons.share_outlined))])
-    ])))),
+    ]))),
     const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('المنشورات هنا تجريبية ومحفوظة مؤقتاً على الهاتف، وليست منشورة على الإنترنت.', style: TextStyle(fontSize: 12, color: Colors.black54)))),
   ]);
   Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: green), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
