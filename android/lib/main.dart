@@ -1289,7 +1289,7 @@ class BlockedUsersPage extends StatelessWidget {
                     trailing: TextButton(
                       onPressed: () async {
                         try {
-                          await FirebaseFirestore.instance.collection('blocks').doc('\${uid}_\$id').delete();
+                          await FirebaseFirestore.instance.collection('blocks').doc('${uid}_$id').delete();
                           if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إلغاء الحظر.')));
                         } catch (_) {
                           if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إلغاء الحظر. حاول مجدداً.')));
@@ -1350,14 +1350,14 @@ class AdminDashboardPage extends StatelessWidget {
               });
               if (items.isEmpty) return const Center(child: Text('لا توجد بلاغات مفتوحة حالياً.'));
               return ListView(padding: const EdgeInsets.all(12), children: [
-                Padding(padding: const EdgeInsets.all(6), child: Text('البلاغات المفتوحة: \${items.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                Padding(padding: const EdgeInsets.all(6), child: Text('البلاغات المفتوحة: ${items.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                 for (final report in items)
                   Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text(report.data()['targetType'] == 'post' ? 'بلاغ عن منشور' : 'بلاغ عن مستخدم', style: const TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 6),
-                    Text('السبب: \${(report.data()['reason'] ?? 'لم يذكر').toString()}'),
+                    Text('السبب: ${(report.data()['reason'] ?? 'لم يذكر').toString()}'),
                     const SizedBox(height: 4),
-                    SelectableText('المعرّف: \${(report.data()['targetId'] ?? '').toString()}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                    SelectableText('المعرّف: ${(report.data()['targetId'] ?? '').toString()}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, children: [
                       if (report.data()['targetType'] == 'post')
