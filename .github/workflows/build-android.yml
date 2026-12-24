@@ -7,6 +7,10 @@ on:
       - 'android/**'
       - '.github/workflows/build-android.yml'
 
+concurrency:
+  group: zuno-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
