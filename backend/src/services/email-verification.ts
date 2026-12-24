@@ -9,12 +9,31 @@ if (!secret || Buffer.byteLength(secret) < 32) {
 const hmac = (value: string) =>
   crypto.createHmac('sha256', secret).update(value).digest('hex');
 
-const transporter = nodemailer.createTransport({
+const transporter = process.env.RESEND_API_KEY ? null : nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT || 587),
   secure: process.env.SMTP_SECURE === 'true',
   auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
 });
+
+async function deliverEmail(to: string, subject: string, text: string) {
+  const from = process.env.EMAIL_FROM;
+  if (!from) throw new Error('EMAIL_FROM must be configured.');
+  if (process.env.RESEND_API_KEY) {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from, to: [to], subject, text }),
+    });
+    if (!response.ok) throw new Error(`Resend delivery failed: ${response.status}`);
+    return;
+  }
+  if (!transporter) throw new Error('Email transport is not configured.');
+  await transporter.sendMail({ from, to, subject, text });
+}
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -56,12 +75,7 @@ export async function sendEmailVerification(pool: Pool, userId: string, rawEmail
     .replaceAll('{{code}}', code)
     .replaceAll('{{minutes}}', String(settings.code_ttl_minutes));
   try {
-    await transporter.sendMail({
-      from: process.env.EMAIL_FROM,
-      to: email,
-      subject: String(settings.email_subject),
-      text: template,
-    });
+    await deliverEmail(email, String(settings.email_subject), template);
     await pool.query(
       `INSERT INTO email_verification_delivery_events(user_id,email_domain,status)
        VALUES ($1,$2,'sent')`,
