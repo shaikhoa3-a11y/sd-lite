@@ -1315,7 +1315,8 @@ class AdminDashboardPage extends StatelessWidget {
     try {
       if (hidePost && data['targetType'] == 'post') {
         await FirebaseFirestore.instance.collection('posts').doc(data['targetId'].toString()).update({
-          'moderationStatus': 'hidden', 'moderatedAt': FieldValue.serverTimestamp(), 'moderatedBy': uid,
+          'moderationStatus': 'hidden', 'audience': 'onlyMe',
+          'moderatedAt': FieldValue.serverTimestamp(), 'moderatedBy': uid,
         });
       }
       await report.reference.update({
