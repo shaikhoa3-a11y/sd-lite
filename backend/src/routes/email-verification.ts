@@ -1,19 +1,16 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, RequestHandler } from 'express';
 import { Pool } from 'pg';
 import {
   normalizeEmail, sendEmailVerification, verifyEmailCode
 } from '../services/email-verification.js';
 
-type AuthRequest = Request & { auth?: { sub: string; roles: string[] } };
-type Middleware = (req: AuthRequest, res: Response, next: (err?: unknown) => void) => void;
-
 export function emailVerificationRoutes(
-  pool: Pool, authenticate: Middleware, requireOwner: Middleware
+  pool: Pool, authenticate: RequestHandler, requireOwner: RequestHandler
 ) {
   const router = Router();
 
   // Authenticated pending account: the server obtains user identity from the session.
-  router.post('/auth/email-verification/request', authenticate, async (req: AuthRequest, res: Response) => {
+  router.post('/auth/email-verification/request', authenticate, async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ message: 'أدخل بريداً إلكترونياً صحيحاً.' });
@@ -22,7 +19,7 @@ export function emailVerificationRoutes(
       const user = await pool.query(
         `SELECT id,email,email_verified_at FROM users
          WHERE id=$1 AND lower(email)=lower($2)`,
-        [req.auth!.sub, email]
+        [req.auth!.userId, email]
       );
       // Generic response avoids revealing whether an address belongs to another account.
       if (!user.rowCount || user.rows[0].email_verified_at) {
