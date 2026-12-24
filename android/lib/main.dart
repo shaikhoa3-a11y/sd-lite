@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-const green = Color(0xFF123E31);
+const navy = Color(0xFF123E31);
+const pageBg = Color(0xFFF0F2F5);
 void main() => runApp(const SDLiteApp());
 
 class SDLiteApp extends StatelessWidget {
@@ -8,7 +9,9 @@ class SDLiteApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'SD Lite', debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green), scaffoldBackgroundColor: const Color(0xFFF5F3ED)),
+    theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: pageBg,
+      colorScheme: ColorScheme.fromSeed(seedColor: navy),
+      appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Colors.black)),
     home: const LoginPage(),
   );
 }
@@ -26,10 +29,11 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() { name.dispose(); email.dispose(); password.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    backgroundColor: Colors.white,
     body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440), child: Form(key: form, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const SizedBox(height: 30), const CircleAvatar(radius: 42, backgroundColor: green, child: Icon(Icons.forum, color: Colors.white, size: 42)),
-        const SizedBox(height: 18), const Text('SD Lite', textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: green)),
+        const SizedBox(height: 30), const CircleAvatar(radius: 42, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 42)),
+        const SizedBox(height: 18), const Text('SD Lite', textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: navy)),
         const Text('تواصل يجمعنا', textAlign: TextAlign.center), const SizedBox(height: 30),
         Text(register ? 'إنشاء حساب جديد' : 'مرحباً بعودتك', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
         if (register) ...[const SizedBox(height: 14), const Text('الاسم'), TextFormField(controller: name, decoration: const InputDecoration(hintText: 'اكتب اسمك'), validator: (v) => register && (v == null || v.trim().length < 2) ? 'اكتب اسمك' : null)],
@@ -37,7 +41,7 @@ class _LoginPageState extends State<LoginPage> {
         TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: 'name@example.com'), validator: (v) => v == null || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim()) ? 'أدخل بريداً صحيحاً' : null),
         const SizedBox(height: 14), const Text('كلمة المرور'),
         TextFormField(controller: password, obscureText: hide, decoration: InputDecoration(hintText: '6 أحرف على الأقل', suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide), icon: Icon(hide ? Icons.visibility : Icons.visibility_off))), validator: (v) => v == null || v.length < 6 ? 'كلمة المرور قصيرة' : null),
-        const SizedBox(height: 22), FilledButton(style: FilledButton.styleFrom(backgroundColor: green, padding: const EdgeInsets.all(16)), onPressed: () {
+        const SizedBox(height: 22), FilledButton(style: FilledButton.styleFrom(backgroundColor: navy, padding: const EdgeInsets.all(16)), onPressed: () {
           if (form.currentState!.validate()) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MainPage(user: register && name.text.trim().isNotEmpty ? name.text.trim() : 'مستخدم SD Lite')));
         }, child: Text(register ? 'متابعة إلى التطبيق التجريبي' : 'دخول إلى التطبيق التجريبي')),
         TextButton(onPressed: () => setState(() => register = !register), child: Text(register ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً')),
@@ -55,48 +59,110 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   int tab = 0;
   final posts = <Map<String, dynamic>>[
-    {'author':'فريق SD Lite','body':'مرحباً بك في SD Lite! شارك أفكارك وتواصل مع مجتمعك.','likes':3,'liked':false},
-    {'author':'أحمد','body':'البدايات الصغيرة تصنع فرقاً كبيراً مع الاستمرار.','likes':8,'liked':false},
+    {'author':'فريق SD Lite','body':'مرحباً بك في SD Lite! شارك أفكارك وتواصل مع مجتمعك.','likes':3,'liked':false,'time':'الآن'},
+    {'author':'أحمد','body':'البدايات الصغيرة تصنع فرقاً كبيراً مع الاستمرار.','likes':8,'liked':false,'time':'منذ ساعة'},
   ];
+  final stories = ['قصتك','محمد','سارة','أحمد','مريم','خالد'];
   Future<void> addPost() async {
     final c = TextEditingController();
     final value = await showDialog<String>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
-      title: const Text('منشور جديد'), content: TextField(controller: c, maxLines: 4, decoration: const InputDecoration(hintText: 'بماذا تفكر؟')),
+      title: const Text('إنشاء منشور'), content: TextField(controller: c, maxLines: 4, decoration: const InputDecoration(hintText: 'بماذا تفكر؟')),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('نشر'))],
     )));
     c.dispose();
-    if (value != null && value.isNotEmpty) setState(() { posts.insert(0, {'author':widget.user,'body':value,'likes':0,'liked':false}); tab = 0; });
+    if (value != null && value.isNotEmpty) setState(() { posts.insert(0, {'author':widget.user,'body':value,'likes':0,'liked':false,'time':'الآن'}); tab = 0; });
   }
   void info(String title, String body) => showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))])));
   @override
   Widget build(BuildContext context) {
-    final pages = [feed(), placeholder(Icons.chat, 'الرسائل', 'واجهة المحادثات جاهزة مبدئياً. إرسال واستقبال الرسائل يحتاج إلى تشغيل الخادم.'), placeholder(Icons.notifications, 'الإشعارات', 'ستظهر هنا إشعارات المتابعة والإعجابات والتعليقات بعد ربط الخادم.'), profile()];
+    final pages = [feed(), placeholder(Icons.people_alt_outlined, 'الأصدقاء', 'اقتراحات الأصدقاء ستظهر هنا بعد ربط الخادم.'), placeholder(Icons.chat_bubble_outline, 'الرسائل', 'إرسال واستقبال الرسائل يحتاج إلى تشغيل الخادم.'), placeholder(Icons.notifications_none, 'الإشعارات', 'ستظهر هنا إشعارات المتابعة والإعجابات والتعليقات بعد ربط الخادم.'), profile()];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      appBar: AppBar(title: const Text('SD Lite', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(onPressed: () => info('البحث','سيتم تفعيل البحث عند ربط الخادم.'), icon: const Icon(Icons.search)), IconButton(onPressed: () => info('الإعدادات','إعدادات الحساب ستُربط بالخادم.'), icon: const Icon(Icons.settings_outlined))]),
+      appBar: AppBar(elevation: 0, titleSpacing: 16, title: const Text('SD Lite', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+        actions: [
+          _roundAction(Icons.search, () => info('البحث','سيتم تفعيل البحث عند ربط الخادم.')),
+          _roundAction(Icons.chat_bubble_outline, () => setState(() => tab = 2)),
+          const SizedBox(width: 8),
+        ]),
       body: IndexedStack(index: tab, children: pages),
-      floatingActionButton: tab == 0 ? FloatingActionButton(backgroundColor: green, foregroundColor: Colors.white, onPressed: addPost, child: const Icon(Icons.add)) : null,
-      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v), destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-        NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat), label: 'الرسائل'),
-        NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'الإشعارات'),
-        NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حسابي'),
-      ]),
+      bottomNavigationBar: NavigationBar(height: 66, backgroundColor: Colors.white, indicatorColor: navy.withOpacity(.10), selectedIndex: tab,
+        onDestinationSelected: (v) => setState(() => tab = v),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: navy), label: 'الرئيسية'),
+          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people, color: navy), label: 'الأصدقاء'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat, color: navy), label: 'الرسائل'),
+          NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications, color: navy), label: 'الإشعارات'),
+          NavigationDestination(icon: Icon(Icons.account_circle_outlined), selectedIcon: Icon(Icons.account_circle, color: navy), label: 'حسابي'),
+        ]),
     ));
   }
-  Widget feed() => ListView(padding: const EdgeInsets.all(14), children: [
-    Card(child: ListTile(leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.person, color: Colors.white)), title: const Text('مرحباً بك'), subtitle: Text(widget.user), trailing: IconButton(onPressed: addPost, icon: const Icon(Icons.edit)))),
-    const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('آخر المنشورات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-    for (int i = 0; i < posts.length; i++) Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(posts[i]['author'] as String, style: const TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 12), Text(posts[i]['body'] as String, style: const TextStyle(fontSize: 16, height: 1.5)), const Divider(),
-      Row(children: [TextButton.icon(onPressed: () => setState(() { final liked = !(posts[i]['liked'] as bool); posts[i]['liked'] = liked; posts[i]['likes'] = (posts[i]['likes'] as int) + (liked ? 1 : -1); }), icon: Icon((posts[i]['liked'] as bool) ? Icons.favorite : Icons.favorite_border, color: (posts[i]['liked'] as bool) ? Colors.red : null), label: Text('إعجاب ' + posts[i]['likes'].toString())), const Spacer(), TextButton.icon(onPressed: () => info('التعليقات','التعليقات المتزامنة تحتاج إلى ربط الخادم.'), icon: const Icon(Icons.comment_outlined), label: const Text('تعليق')), IconButton(onPressed: () => info('مشاركة','المشاركة ستتوفر بعد ربط الخدمات.'), icon: const Icon(Icons.share_outlined))])
-    ]))),
-    const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('المنشورات هنا تجريبية ومحفوظة مؤقتاً على الهاتف، وليست منشورة على الإنترنت.', style: TextStyle(fontSize: 12, color: Colors.black54)))),
+  Widget _roundAction(IconData icon, VoidCallback action) => Padding(padding: const EdgeInsetsDirectional.only(start: 3), child: IconButton(style: IconButton.styleFrom(backgroundColor: pageBg), onPressed: action, icon: Icon(icon, size: 22)));
+  Widget feed() => ListView(padding: EdgeInsets.zero, children: [
+    Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        CircleAvatar(radius: 21, backgroundColor: navy, child: Text(widget.user.isNotEmpty ? widget.user.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        const SizedBox(width: 10), Expanded(child: InkWell(onTap: addPost, borderRadius: BorderRadius.circular(24), child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), decoration: BoxDecoration(border: Border.all(color: Colors.black12), borderRadius: BorderRadius.circular(24)), child: const Text('بم تفكر؟', style: TextStyle(color: Colors.black54, fontSize: 15))))),
+        IconButton(onPressed: addPost, icon: const Icon(Icons.photo_library_outlined, color: Colors.green)),
+      ]),
+      const Divider(height: 22),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+        _quickAction(Icons.videocam, 'بث مباشر', Colors.red, () => info('بث مباشر','هذه الميزة ستضاف لاحقاً.')),
+        _quickAction(Icons.photo_library, 'صورة', Colors.green, addPost),
+        _quickAction(Icons.emoji_emotions, 'شعور', Colors.orange, () => info('شعور','هذه الميزة ستضاف لاحقاً.')),
+      ]),
+    ]),
+    const SizedBox(height: 8),
+    Container(color: Colors.white, padding: const EdgeInsets.only(top: 12, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: Text('القصص', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+      const SizedBox(height: 10), SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
+        for (int i=0; i<stories.length; i++) _story(stories[i], i==0),
+      ])),
+    ])),
+    const SizedBox(height: 8),
+    Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 13, 14, 8), child: Row(children: [
+      const Text('آخر المنشورات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      const Spacer(), IconButton(onPressed: () => info('ترتيب المنشورات','سيتم تفعيل خيارات الترتيب لاحقاً.'), icon: const Icon(Icons.tune)),
+    ])),
+    for (int i = 0; i < posts.length; i++) _postCard(i),
+    const Padding(padding: EdgeInsets.all(16), child: Text('هذه منشورات تجريبية محفوظة مؤقتاً على الهاتف، وليست منشورة على الإنترنت.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))),
   ]);
-  Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: green), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
+  Widget _quickAction(IconData icon, String label, Color color, VoidCallback action) => InkWell(onTap: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Row(children: [Icon(icon, color: color, size: 21), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])));
+  Widget _story(String name, bool own) => Container(width: 76, margin: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [
+    Stack(children: [
+      Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: own ? Colors.black12 : const Color(0xFF1877F2), width: 2.5)), child: CircleAvatar(radius: 29, backgroundColor: own ? const Color(0xFFE4E6EB) : const Color(0xFFDCE8E2), child: Icon(own ? Icons.add : Icons.person, color: own ? navy : const Color(0xFF536B60), size: 30))),
+      if (own) const Positioned(bottom: 0, right: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF1877F2), child: Icon(Icons.add, size: 14, color: Colors.white))),
+    ]),
+    const SizedBox(height: 6), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+  ]));
+  Widget _postCard(int i) {
+    final p = posts[i];
+    return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        CircleAvatar(radius: 21, backgroundColor: navy, child: Text((p['author'] as String).characters.first, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p['author'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          Text(p['time'] as String, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        ])),
+        IconButton(onPressed: () => info('خيارات المنشور','ستتوفر خيارات الإبلاغ والحفظ لاحقاً.'), icon: const Icon(Icons.more_horiz)),
+      ]),
+      const SizedBox(height: 12), Text(p['body'] as String, style: const TextStyle(fontSize: 15, height: 1.55)),
+      const SizedBox(height: 12), Row(children: [
+        const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5), Text(p['likes'].toString(), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+        const Spacer(), const Text('تعليق', style: TextStyle(color: Colors.black54, fontSize: 12)),
+      ]),
+      const Divider(height: 18),
+      Row(children: [
+        Expanded(child: _postAction((p['liked'] as bool) ? Icons.thumb_up : Icons.thumb_up_outlined, 'إعجاب', (p['liked'] as bool) ? const Color(0xFF1877F2) : Colors.black54, () => setState(() { final liked = !(p['liked'] as bool); p['liked'] = liked; p['likes'] = (p['likes'] as int) + (liked ? 1 : -1); }))),
+        Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => info('التعليقات','التعليقات الحقيقية تحتاج إلى ربط الخادم.'))),
+        Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => info('مشاركة','المشاركة ستتوفر بعد ربط الخدمات.'))),
+      ]),
+    ]);
+  }
+  Widget _postAction(IconData icon, String label, Color color, VoidCallback action) => TextButton.icon(onPressed: action, icon: Icon(icon, size: 19, color: color), label: Text(label, style: TextStyle(color: color, fontSize: 12)));
+  Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: navy), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
   Widget profile() => ListView(padding: const EdgeInsets.all(20), children: [
-    const SizedBox(height: 24), const CircleAvatar(radius: 46, backgroundColor: green, child: Icon(Icons.person, size: 48, color: Colors.white)), const SizedBox(height: 14),
+    const SizedBox(height: 24), CircleAvatar(radius: 46, backgroundColor: navy, child: Text(widget.user.characters.first, style: const TextStyle(fontSize: 38, color: Colors.white, fontWeight: FontWeight.bold))), const SizedBox(height: 14),
     Text(widget.user, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const Text('عضو في SD Lite', textAlign: TextAlign.center),
-    const SizedBox(height: 24), Card(child: Column(children: [
+    const SizedBox(height: 24), Card(color: Colors.white, child: Column(children: [
       ListTile(leading: const Icon(Icons.edit), title: const Text('تعديل الملف الشخصي'), onTap: () => info('الملف الشخصي','تعديل البيانات يحتاج إلى ربط الحساب بالخادم.')),
       const Divider(height: 1), ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => info('المتابعة','ستتوفر هذه القائمة عند ربط الخادم.')),
       const Divider(height: 1), ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false)),
