@@ -1247,6 +1247,53 @@ class NotificationsPage extends StatelessWidget {
   );
 }
 
+Future<String?> _askReportReason(BuildContext context) async {
+  final controller = TextEditingController();
+  final reason = await showDialog<String>(
+    context: context,
+    builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+      title: const Text('سبب البلاغ'),
+      content: TextField(controller: controller, autofocus: true, maxLines: 3, maxLength: 500,
+        decoration: const InputDecoration(hintText: 'اكتب سبب الإبلاغ...')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+        FilledButton(onPressed: () { final value = controller.text.trim(); if (value.isNotEmpty) Navigator.pop(ctx, value); }, child: const Text('إرسال')),
+      ],
+    )),
+  );
+  controller.dispose();
+  return reason;
+}
+
+class PostPreviewPage extends StatelessWidget {
+  const PostPreviewPage({super.key, required this.postId});
+  final String postId;
+  @override
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    backgroundColor: pageBg, appBar: AppBar(title: const Text('المنشور'), backgroundColor: Colors.white),
+    body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('posts').doc(postId).snapshots(),
+      builder: (context, snap) {
+        if (snap.hasError) return const Center(child: Text('تعذر تحميل المنشور.'));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (!snap.data!.exists) return const Center(child: Text('هذا المنشور لم يعد متاحاً.'));
+        final data = snap.data!.data()!;
+        return ListView(padding: const EdgeInsets.all(14), children: [
+          Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(16), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((data['authorName'] ?? 'مستخدم SD Lite').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+              const SizedBox(height: 6),
+              Text(relativeTime(data['createdAt']), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+              const Divider(height: 24),
+              SelectableText((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 17, height: 1.6)),
+            ],
+          ))),
+        ]);
+      },
+    ),
+  ));
+}
+
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, required this.uid, required this.userName});
   final String uid;
@@ -1315,7 +1362,35 @@ class _SearchPageState extends State<SearchPage> {
                         leading: const CircleAvatar(child: Icon(Icons.person)),
                         title: Text((person.data()['displayName'] ?? 'مستخدم SD Lite').toString()),
                         subtitle: Text(person.data()['showOnlineStatus'] == false ? 'حالة الظهور مخفية' : person.data()['isOnline'] == true ? 'متصل الآن' : 'عضو في SD Lite'),
-                        trailing: const Icon(Icons.chat_bubble_outline),
+                        trailing: PopupMenuButton<String>(
+                          tooltip: 'خيارات المستخدم',
+                          onSelected: (action) async {
+                            if (action == 'chat') {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
+                                myUid: widget.uid, myName: widget.userName, otherUid: person.id,
+                                otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
+                              )));
+                            } else {
+                              final reason = await _askReportReason(context);
+                              if (reason == null) return;
+                              try {
+                                await FirebaseFirestore.instance.collection('reports').add({
+                                  'reporterId': widget.uid, 'targetType': 'user',
+                                  'targetId': person.id, 'targetOwnerId': person.id,
+                                  'reason': reason, 'status': 'open',
+                                  'createdAt': FieldValue.serverTimestamp(),
+                                });
+                                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال البلاغ للمراجعة.')));
+                              } catch (_) {
+                                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال البلاغ. حاول مجدداً.')));
+                              }
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'chat', child: Text('مراسلة')),
+                            PopupMenuItem(value: 'report', child: Text('الإبلاغ عن المستخدم')),
+                          ],
+                        ),
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
                           myUid: widget.uid, myName: widget.userName, otherUid: person.id,
                           otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
@@ -1331,7 +1406,25 @@ class _SearchPageState extends State<SearchPage> {
                           leading: const CircleAvatar(child: Icon(Icons.article_outlined)),
                           title: Text((post.data()['authorName'] ?? 'مستخدم SD Lite').toString()),
                           subtitle: Text((post.data()['body'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis),
-                          trailing: const Icon(Icons.public),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (action) async {
+                              final reason = await _askReportReason(context);
+                              if (reason == null) return;
+                              try {
+                                await FirebaseFirestore.instance.collection('reports').add({
+                                  'reporterId': widget.uid, 'targetType': 'post',
+                                  'targetId': post.id, 'targetOwnerId': (post.data()['authorId'] ?? '').toString(),
+                                  'reason': reason, 'status': 'open',
+                                  'createdAt': FieldValue.serverTimestamp(),
+                                });
+                                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال البلاغ للمراجعة.')));
+                              } catch (_) {
+                                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال البلاغ. حاول مجدداً.')));
+                              }
+                            },
+                            itemBuilder: (_) => const [PopupMenuItem(value: 'report', child: Text('الإبلاغ عن المنشور'))],
+                          ),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostPreviewPage(postId: post.id))),
                         )),
                   ],
                 ]);
