@@ -37,10 +37,11 @@ jobs:
         run: |
           flutter create --platforms=android --project-name sd_lite --org com.shaikho build_app
           cp -R android/lib build_app/
+          if [ -d android/android ]; then cp -R android/android/. build_app/android/; fi
           cp android/pubspec.yaml build_app/pubspec.yaml
           mkdir -p build_app/android/app
           cp android/google-services.json build_app/android/app/google-services.json
-          sed -i 's/android:label="[^"]*"/android:label="ZUNO"/' build_app/android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="ZUNO"/; s/android:icon="@mipmap\/ic_launcher"/android:icon="@drawable\/zuno_launcher_icon"/' build_app/android/app/src/main/AndroidManifest.xml
           sed -i '/id("dev.flutter.flutter-plugin-loader")/a\    id("com.google.gms.google-services") version "4.4.2" apply false' build_app/android/settings.gradle.kts
           sed -i '/id("dev.flutter.flutter-gradle-plugin")/a\    id("com.google.gms.google-services")' build_app/android/app/build.gradle.kts
 
