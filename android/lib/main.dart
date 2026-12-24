@@ -1362,7 +1362,65 @@ class GroupChatPage extends StatefulWidget {
 class _GroupChatPageState extends State<GroupChatPage> {
   final controller = TextEditingController();
   bool sending = false;
+  late String currentGroupName;
+  @override
+  void initState() { super.initState(); currentGroupName = widget.groupName; }
   DocumentReference<Map<String, dynamic>> get ref => FirebaseFirestore.instance.collection('conversations').doc(widget.conversationId);
+
+
+  Future<void> _manageGroup() async {
+    try {
+      final groupSnap = await ref.get();
+      final groupData = groupSnap.data() ?? <String, dynamic>{};
+      if (groupData['createdBy'] != widget.myUid) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة المجموعة متاحة لمنشئها حالياً.')));
+        return;
+      }
+      final usersSnap = await FirebaseFirestore.instance.collection('users').get();
+      final people = usersSnap.docs;
+      final selected = <String>{...List<String>.from(groupData['memberIds'] ?? const [])};
+      final nameController = TextEditingController(text: (groupData['groupName'] ?? currentGroupName).toString());
+      final save = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+          title: const Text('إدارة المجموعة'),
+          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: nameController, decoration: const InputDecoration(labelText: 'اسم المجموعة')),
+            const SizedBox(height: 10),
+            const Align(alignment: Alignment.centerRight, child: Text('الأعضاء')),
+            SizedBox(height: 300, child: ListView(children: [
+              for (final person in people)
+                CheckboxListTile(
+                  value: selected.contains(person.id),
+                  title: Text((person.data()['displayName'] ?? 'مستخدم').toString()),
+                  onChanged: person.id == widget.myUid ? null : (v) => refresh(() { if (v == true) { selected.add(person.id); } else { selected.remove(person.id); } }),
+                ),
+            ])),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: selected.length < 2 || nameController.text.trim().isEmpty ? null : () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+          ],
+        )),
+      ));
+      if (save != true) { nameController.dispose(); return; }
+      final memberNames = <String, String>{};
+      for (final person in people) {
+        if (selected.contains(person.id)) memberNames[person.id] = (person.data()['displayName'] ?? 'مستخدم').toString();
+      }
+      memberNames[widget.myUid] = widget.myName;
+      await ref.update({
+        'groupName': nameController.text.trim(),
+        'memberIds': selected.toList(),
+        'memberNames': memberNames,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) setState(() => currentGroupName = nameController.text.trim());
+      nameController.dispose();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحديث المجموعة.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذرت إدارة المجموعة. تأكد من نشر قواعد Firestore المحدّثة.')));
+    }
+  }
 
   Future<void> send() async {
     final body = controller.text.trim();
@@ -1388,7 +1446,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     backgroundColor: pageBg,
-    appBar: AppBar(backgroundColor: Colors.white, title: Text(widget.groupName)),
+    appBar: AppBar(backgroundColor: Colors.white, title: Text(currentGroupName), actions: [IconButton(tooltip: 'إدارة المجموعة', onPressed: _manageGroup, icon: const Icon(Icons.group_add_outlined))]),
     body: Column(children: [
       Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: ref.collection('messages').orderBy('createdAt').snapshots(),
