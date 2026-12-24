@@ -217,12 +217,12 @@ service cloud.firestore {
       allow delete: if false;
       match /messages/{messageId} {
         function isConversationMember() {
-          let members = get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberIds;
+          let members = getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.memberIds;
           return signedIn() && request.auth.uid in members && directPairNotBlocked(members);
         }
         allow read: if isConversationMember();
         allow create: if isConversationMember()
-          && directPairNotBlocked(get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberIds)
+          && directPairNotBlocked(getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.memberIds)
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 5000;
         allow update: if isConversationMember() && (
