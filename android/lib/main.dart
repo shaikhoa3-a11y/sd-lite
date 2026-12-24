@@ -1689,13 +1689,6 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _ensureConversation() async {
     try {
-      final blockIds = ['${widget.myUid}_${widget.otherUid}', '${widget.otherUid}_${widget.myUid}'];
-      final blockDocs = await Future.wait(blockIds.map((id) => FirebaseFirestore.instance.collection('blocks').doc(id).get()));
-      if (blockDocs.any((doc) => doc.exists)) {
-        _messageController.text = body;
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا يمكن إرسال الرسالة بسبب إعدادات الحظر.')));
-        return;
-      }
       await _conversationRef.set({
         'memberIds': [widget.myUid, widget.otherUid]..sort(),
         'memberNames': {
