@@ -262,25 +262,74 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   final stories = ['قصتك','محمد','سارة','أحمد','مريم','خالد'];
   Future<void> addPost() async {
     final c = TextEditingController();
-    final value = await showDialog<String>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
-      title: const Text('إنشاء منشور'), content: TextField(controller: c, maxLines: 4, decoration: const InputDecoration(hintText: 'بماذا تفكر؟')),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('نشر'))],
-    )));
+    String audience = 'public';
+    final value = await showDialog<Map<String, String>>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+        title: const Text('إنشاء منشور'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: c, maxLines: 4, decoration: const InputDecoration(hintText: 'بماذا تفكر؟')),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: audience,
+            decoration: const InputDecoration(labelText: 'من يمكنه رؤية المنشور؟'),
+            items: const [DropdownMenuItem(value: 'public', child: Text('عام')), DropdownMenuItem(value: 'onlyMe', child: Text('أنا فقط'))],
+            onChanged: (v) => refresh(() => audience = v ?? 'public'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, {'body': c.text.trim(), 'audience': audience}), child: const Text('نشر')),
+        ],
+      )),
+    ));
     c.dispose();
-    if (value == null || value.isEmpty) return;
+    if (value == null || (value['body'] ?? '').isEmpty) return;
     try {
       await FirebaseFirestore.instance.collection('posts').add({
-        'authorId': widget.uid,
-        'authorName': widget.user,
-        'body': value,
-        'likes': 0,
-        'createdAt': FieldValue.serverTimestamp(),
+        'authorId': widget.uid, 'authorName': widget.user, 'body': value['body'],
+        'audience': value['audience'], 'likes': 0, 'createdAt': FieldValue.serverTimestamp(),
       });
       if (mounted) setState(() => tab = 0);
-    } catch (_) {
-      if (mounted) info('تعذر النشر', 'تحقق من اتصال الإنترنت وإعدادات قاعدة البيانات ثم حاول مجدداً.');
-    }
+    } catch (_) { if (mounted) info('تعذر النشر', 'تحقق من اتصال الإنترنت وإعدادات قاعدة البيانات ثم حاول مجدداً.'); }
   }
+
+  Future<void> _editPost(String postId, Map<String, dynamic> data) async {
+    final c = TextEditingController(text: (data['body'] ?? '').toString());
+    String audience = data['audience'] == 'onlyMe' ? 'onlyMe' : 'public';
+    final value = await showDialog<Map<String, String>>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+        title: const Text('تعديل المنشور'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: c, maxLines: 4, decoration: const InputDecoration(labelText: 'نص المنشور')),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: audience, decoration: const InputDecoration(labelText: 'الجمهور'),
+            items: const [DropdownMenuItem(value: 'public', child: Text('عام')), DropdownMenuItem(value: 'onlyMe', child: Text('أنا فقط'))],
+            onChanged: (v) => refresh(() => audience = v ?? 'public'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, {'body': c.text.trim(), 'audience': audience}), child: const Text('حفظ')),
+        ],
+      )),
+    ));
+    c.dispose();
+    if (value == null || (value['body'] ?? '').isEmpty) return;
+    try { await FirebaseFirestore.instance.collection('posts').doc(postId).update({'body': value['body'], 'audience': value['audience'], 'editedAt': FieldValue.serverTimestamp()}); }
+    catch (_) { if (mounted) info('تعذر التعديل', 'لم نستطع حفظ التغييرات. تحقق من اتصال الإنترنت.'); }
+  }
+
+  Future<void> _deletePost(String postId) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+      title: const Text('حذف المنشور؟'), content: const Text('لن يظهر هذا المنشور بعد حذفه.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف'))],
+    )));
+    if (ok != true) return;
+    try { await FirebaseFirestore.instance.collection('posts').doc(postId).delete(); }
+    catch (_) { if (mounted) info('تعذر الحذف', 'حاول مرة أخرى.'); }
+  }
+
   void info(String title, String body) => showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))])));
   @override
   Widget build(BuildContext context) {
@@ -356,7 +405,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget feed() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('posts').orderBy('createdAt', descending: true).snapshots(),
+    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').orderBy('createdAt', descending: true).snapshots(),
     builder: (context, snapshot) {
       final docs = snapshot.data?.docs ?? [];
       return ListView(padding: EdgeInsets.zero, children: [
@@ -376,9 +425,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         const SizedBox(height: 8),
         Container(color: Colors.white, padding: const EdgeInsets.only(top: 12, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: Text('القصص', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-          const SizedBox(height: 10), SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
-            for (int i=0; i<stories.length; i++) _story(stories[i], i==0),
-          ])),
+          const SizedBox(height: 10), _storiesStrip(),
         ])),
         const SizedBox(height: 8),
         Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 13, 14, 8), child: const Text('آخر المنشورات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
@@ -393,6 +440,47 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       ]);
     },
   );
+  Widget _storiesStrip() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: FirebaseFirestore.instance.collection('stories').where('expiresAt', isGreaterThan: Timestamp.now()).orderBy('expiresAt').snapshots(),
+    builder: (context, snapshot) {
+      final docs = snapshot.data?.docs ?? [];
+      return SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
+        InkWell(onTap: _addStory, child: _story('قصتك', true)),
+        for (final d in docs) InkWell(onTap: () => _viewStory(d), child: _story(d.data()['authorId'] == widget.uid ? 'قصتك' : (d.data()['authorName'] ?? 'قصة').toString(), false)),
+      ]));
+    },
+  );
+
+  Future<void> _addStory() async {
+    final c = TextEditingController();
+    final body = await showDialog<String>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+      title: const Text('إضافة قصة نصية'),
+      content: TextField(controller: c, maxLines: 4, maxLength: 500, decoration: const InputDecoration(hintText: 'اكتب قصتك...')),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('نشر القصة'))],
+    )));
+    c.dispose();
+    if (body == null || body.isEmpty) return;
+    try {
+      await FirebaseFirestore.instance.collection('stories').add({
+        'authorId': widget.uid, 'authorName': widget.user, 'body': body,
+        'createdAt': FieldValue.serverTimestamp(),
+        'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
+      });
+    } catch (_) { if (mounted) info('تعذر نشر القصة', 'تحقق من قواعد Firestore واتصال الإنترنت.'); }
+  }
+
+  Future<void> _viewStory(QueryDocumentSnapshot<Map<String, dynamic>> story) async {
+    final data = story.data();
+    await showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+      title: Text((data['authorName'] ?? 'قصة').toString()),
+      content: Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 18, height: 1.5)),
+      actions: [
+        if (data['authorId'] == widget.uid) TextButton(onPressed: () async { await story.reference.delete(); if (ctx.mounted) Navigator.pop(ctx); }, child: const Text('حذف القصة')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+      ],
+    )));
+  }
+
   Widget _quickAction(IconData icon, String label, Color color, VoidCallback action) => InkWell(onTap: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Row(children: [Icon(icon, color: color, size: 21), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])));
   Widget _story(String name, bool own) => Container(width: 76, margin: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [
     Stack(children: [
@@ -553,6 +641,22 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _replyToComment(String postId, String commentId) async {
+    final c = TextEditingController();
+    final body = await showDialog<String>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+      title: const Text('الرد على التعليق'),
+      content: TextField(controller: c, autofocus: true, maxLines: 3, decoration: const InputDecoration(hintText: 'اكتب ردك...')),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('إرسال'))],
+    )));
+    c.dispose();
+    if (body == null || body.isEmpty) return;
+    try {
+      await FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').doc(commentId).collection('replies').add({
+        'authorId': widget.uid, 'authorName': widget.user, 'body': body, 'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) { if (mounted) info('تعذر إرسال الرد', 'تحقق من قواعد Firestore ثم حاول مجدداً.'); }
+  }
+
   Future<void> _showComments(String postId) async {
     final controller = TextEditingController();
     await showModalBottomSheet<void>(
@@ -590,6 +694,17 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                               title: Text((c['authorName'] ?? 'مستخدم').toString()),
                               subtitle: Text((c['body'] ?? '').toString()),
                               dense: true,
+                              trailing: IconButton(tooltip: 'رد', icon: const Icon(Icons.reply, size: 19), onPressed: () => _replyToComment(postId, items[i].id)),
+                            ),
+                            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                              stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').doc(items[i].id).collection('replies').orderBy('createdAt').snapshots(),
+                              builder: (context, replySnap) {
+                                final replies = replySnap.data?.docs ?? [];
+                                return Padding(padding: const EdgeInsetsDirectional.only(start: 48), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                  for (final replyDoc in replies)
+                                    Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text('↳ ' + (replyDoc.data()['authorName'] ?? 'مستخدم').toString() + ': ' + (replyDoc.data()['body'] ?? '').toString(), style: const TextStyle(fontSize: 12, color: Colors.black87))),
+                                ]));
+                              },
                             ),
                             Row(children: [
                               TextButton(
@@ -671,9 +786,19 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           Row(children: [
             Text(postTime, style: const TextStyle(color: Colors.black54, fontSize: 11)),
             const SizedBox(width: 5),
-            const Icon(Icons.public, color: Colors.black45, size: 13),
+            Icon(p['audience'] == 'onlyMe' ? Icons.lock_outline : Icons.public, color: Colors.black45, size: 13),
+            const SizedBox(width: 4),
+            Text(p['audience'] == 'onlyMe' ? 'أنا فقط' : 'عام', style: const TextStyle(color: Colors.black54, fontSize: 11)),
           ]),
         ])),
+        if (p['authorId'] == widget.uid)
+          PopupMenuButton<String>(
+            onSelected: (v) => v == 'edit' ? _editPost(postId, p) : _deletePost(postId),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('تعديل المنشور')),
+              PopupMenuItem(value: 'delete', child: Text('حذف المنشور')),
+            ],
+          ),
       ]),
       const SizedBox(height: 12), Text(body, style: const TextStyle(fontSize: 15, height: 1.55)),
       const SizedBox(height: 12),
