@@ -1105,7 +1105,7 @@ class _FriendsPageState extends State<FriendsPage> {
   }
   @override
   Widget build(BuildContext context)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-    stream:_requests.where('toUid',isEqualTo:widget.uid).where('status',isEqualTo:'pending').snapshots(),
+    stream:_requests.where('toUid',isEqualTo:widget.uid).snapshots(),
     builder:(context,incoming)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
       stream:FirebaseFirestore.instance.collection('friendships').where('members',arrayContains:widget.uid).snapshots(),
       builder:(context,friends)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
@@ -1119,7 +1119,7 @@ class _FriendsPageState extends State<FriendsPage> {
           return ListView(padding:const EdgeInsets.only(bottom:20),children:[
             const Padding(padding:EdgeInsets.fromLTRB(16,16,16,8),child:Text('طلبات الصداقة الواردة',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
             if(incoming.data!.docs.isEmpty) const Padding(padding:EdgeInsets.symmetric(horizontal:16,vertical:8),child:Text('لا توجد طلبات جديدة.',style:TextStyle(color:Colors.black54))),
-            for(final req in incoming.data!.docs) Card(color:Colors.white,margin:const EdgeInsets.symmetric(horizontal:12,vertical:4),child:ListTile(
+            for(final req in incoming.data!.docs.where((d)=>d.data()['status']=='pending')) Card(color:Colors.white,margin:const EdgeInsets.symmetric(horizontal:12,vertical:4),child:ListTile(
               leading:const CircleAvatar(child:Icon(Icons.person_add_alt_1)),title:Text((req.data()['fromName']??'مستخدم').toString()),
               subtitle:const Text('يريد إضافتك إلى قائمة أصدقائه'),
               trailing:Wrap(spacing:0,children:[
