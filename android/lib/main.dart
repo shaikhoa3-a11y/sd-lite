@@ -1377,31 +1377,138 @@ class AdminDashboardPage extends StatelessWidget {
 }
 
 class NotificationsPage extends StatelessWidget {
-  const NotificationsPage({super.key,required this.uid});
+  const NotificationsPage({super.key, required this.uid});
   final String uid;
-  Future<void> _markRead(DocumentSnapshot<Map<String,dynamic>> doc) async {
-    if(doc.data()?['read']==true)return;
-    try { await doc.reference.update({'read':true,'readAt':FieldValue.serverTimestamp()}); } catch (_) {}
+
+  Future<void> _markRead(DocumentSnapshot<Map<String, dynamic>> doc) async {
+    if (doc.data()?['read'] == true) return;
+    try {
+      await doc.reference.update({'read': true, 'readAt': FieldValue.serverTimestamp()});
+    } catch (_) {}
   }
+
+  Future<void> _markAllRead(
+    BuildContext context,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) async {
+    final unread = docs.where((doc) => doc.data()['read'] != true).toList();
+    if (unread.isEmpty) return;
+    try {
+      // Firestore batches are limited to 500 writes; keep a safety margin.
+      for (var offset = 0; offset < unread.length; offset += 450) {
+        final batch = FirebaseFirestore.instance.batch();
+        final end = (offset + 450 < unread.length) ? offset + 450 : unread.length;
+        for (final doc in unread.sublist(offset, end)) {
+          batch.update(doc.reference, {
+            'read': true,
+            'readAt': FieldValue.serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم تحديد جميع الإشعارات كمقروءة.')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر تحديث الإشعارات. حاول مرة أخرى.')),
+        );
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-    stream:FirebaseFirestore.instance.collection('notifications').where('recipientId',isEqualTo:uid).snapshots(),
-    builder:(context,snapshot) {
-      if(snapshot.hasError)return const Center(child:Text('تعذر تحميل الإشعارات.'));
-      if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
-      final docs=[...snapshot.data!.docs]..sort((a,b){
-        final av=a.data()['createdAt'],bv=b.data()['createdAt'];
-        if(av is Timestamp&&bv is Timestamp)return bv.compareTo(av);
+  Widget build(BuildContext context) =>
+      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: FirebaseFirestore.instance
+        .collection('notifications')
+        .where('recipientId', isEqualTo: uid)
+        .snapshots(),
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return const Center(child: Text('تعذر تحميل الإشعارات.'));
+      }
+      if (!snapshot.hasData) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final docs = [...snapshot.data!.docs]..sort((a, b) {
+        final av = a.data()['createdAt'];
+        final bv = b.data()['createdAt'];
+        if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
         return 0;
       });
-      if(docs.isEmpty)return const Center(child:Text('لا توجد إشعارات حتى الآن.'));
-      return ListView.builder(itemCount:docs.length,itemBuilder:(context,i){
-        final doc=docs[i],data=doc.data(),read=data['read']==true,type=(data['type']??'').toString();
-        final icon=type.startsWith('friend')?Icons.people_alt_outlined:type=='follow'?Icons.person_add_alt_1:Icons.notifications_none;
-        return ListTile(tileColor:read?null:Colors.white,leading:CircleAvatar(backgroundColor:read?pageBg:const Color(0xFFDCEBE4),child:Icon(icon,color:navy)),
-          title:Text((data['actorName']??'مستخدم ZUNO').toString(),style:TextStyle(fontWeight:read?FontWeight.normal:FontWeight.bold)),
-          subtitle:Text((data['body']??'إشعار جديد').toString()),trailing:read?null:const Icon(Icons.circle,size:9,color:navy),onTap:()=>_markRead(doc));
-      });
+      final unreadCount = docs.where((doc) => doc.data()['read'] != true).length;
+      return Column(
+        children: [
+          if (docs.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      unreadCount == 0
+                          ? 'كل الإشعارات مقروءة'
+                          : 'إشعارات غير مقروءة: $unreadCount',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: unreadCount == 0
+                        ? null
+                        : () => _markAllRead(context, docs),
+                    child: const Text('تحديد الكل كمقروء'),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: docs.isEmpty
+                ? const Center(child: Text('لا توجد إشعارات حتى الآن.'))
+                : ListView.builder(
+                    itemCount: docs.length,
+                    itemBuilder: (context, i) {
+                      final doc = docs[i];
+                      final data = doc.data();
+                      final read = data['read'] == true;
+                      final type = (data['type'] ?? '').toString();
+                      final icon = type.startsWith('friend')
+                          ? Icons.people_alt_outlined
+                          : type == 'follow'
+                              ? Icons.person_add_alt_1
+                              : type == 'message'
+                                  ? Icons.chat_bubble_outline
+                                  : Icons.notifications_none;
+                      return ListTile(
+                        tileColor: read ? null : Colors.white,
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              read ? pageBg : const Color(0xFFDCEBE4),
+                          child: Icon(icon, color: navy),
+                        ),
+                        title: Text(
+                          (data['actorName'] ?? 'مستخدم ZUNO').toString(),
+                          style: TextStyle(
+                            fontWeight:
+                                read ? FontWeight.normal : FontWeight.bold,
+                          ),
+                        ),
+                        subtitle: Text(
+                          (data['body'] ?? 'إشعار جديد').toString(),
+                        ),
+                        trailing: read
+                            ? null
+                            : const Icon(Icons.circle, size: 9, color: navy),
+                        onTap: () => _markRead(doc),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      );
     },
   );
 }
