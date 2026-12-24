@@ -1,5 +1,5 @@
 name: sd_lite
-description: SD Lite social application
+description: ZUNO social application
 publish_to: 'none'
 version: 0.1.0+1
 environment:
