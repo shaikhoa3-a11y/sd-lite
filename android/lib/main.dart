@@ -3,9 +3,21 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:flutter/services.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
+String relativeTime(dynamic value) {
+  if (value is! Timestamp) return 'الآن';
+  final d = DateTime.now().difference(value.toDate());
+  if (d.inSeconds < 60) return 'الآن';
+  if (d.inMinutes < 60) return 'منذ ${d.inMinutes} دقيقة';
+  if (d.inHours < 24) return 'منذ ${d.inHours} ساعة';
+  if (d.inDays < 7) return 'منذ ${d.inDays} يوم';
+  final date = value.toDate();
+  return '${date.day}/${date.month}/${date.year}';
+}
+
 const postReactions = <Map<String, String>>[
   {'id': 'zabet', 'label': 'ظابط', 'emoji': '🫶'},
   {'id': 'support', 'label': 'ادعمه', 'emoji': '🫂'},
@@ -177,19 +189,25 @@ class MainPage extends StatefulWidget {
   @override
   State<MainPage> createState() => _MainPageState();
 }
-class _MainPageState extends State<MainPage> {
+class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ensureUserProfile();
   }
 
   Future<void> _ensureUserProfile() async {
     try {
       final ref = FirebaseFirestore.instance.collection('users').doc(widget.uid);
+      final existing = await ref.get();
+      final visible = existing.data()?['showOnlineStatus'] != false;
       await ref.set({
         'uid': widget.uid,
         'displayName': widget.user,
+        'showOnlineStatus': visible,
+        'isOnline': visible,
+        'lastSeen': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (_) {
@@ -199,6 +217,48 @@ class _MainPageState extends State<MainPage> {
 
 
   int tab = 0;
+
+  Future<void> _markOffline() async {
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.uid).set({
+        'isOnline': false, 'lastSeen': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  Future<void> _updatePresence(bool enabled) async {
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.uid).set({
+        'showOnlineStatus': enabled, 'isOnline': enabled,
+        'lastSeen': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      if (mounted) info('تعذر تحديث الإعداد', 'تحقق من اتصال الإنترنت ثم حاول مجدداً.');
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      FirebaseFirestore.instance.collection('users').doc(widget.uid).get().then((snap) {
+        if (snap.data()?['showOnlineStatus'] != false) {
+          FirebaseFirestore.instance.collection('users').doc(widget.uid).set({
+            'isOnline': true, 'lastSeen': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      }).catchError((_) {});
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive || state == AppLifecycleState.detached) {
+      _markOffline();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _markOffline();
+    super.dispose();
+  }
+
   final stories = ['قصتك','محمد','سارة','أحمد','مريم','خالد'];
   Future<void> addPost() async {
     final c = TextEditingController();
@@ -267,7 +327,11 @@ class _MainPageState extends State<MainPage> {
             ListTile(
               leading: const CircleAvatar(child: Icon(Icons.person)),
               title: Text((person.data()['displayName'] ?? 'مستخدم SD Lite').toString()),
-              subtitle: const Text('ابدأ محادثة'),
+              subtitle: Text(person.data()['showOnlineStatus'] == false
+                  ? 'حالة الظهور مخفية'
+                  : person.data()['isOnline'] == true
+                      ? 'متصل الآن'
+                      : 'آخر ظهور: ${relativeTime(person.data()['lastSeen'])}'),
               trailing: const Icon(Icons.chevron_left),
               onTap: () {
                 Navigator.push(context, MaterialPageRoute(
@@ -399,10 +463,42 @@ class _MainPageState extends State<MainPage> {
     try {
       await FirebaseFirestore.instance.collection('posts').doc(postId)
           .collection('shares').doc(widget.uid).set({
-        'userId': widget.uid,
-        'createdAt': FieldValue.serverTimestamp(),
+        'userId': widget.uid, 'createdAt': FieldValue.serverTimestamp(),
       });
-      await Share.share('$author على SD Lite:\n$body');
+      if (!mounted) return;
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Padding(padding: EdgeInsets.all(16), child: Text('مشاركة المنشور', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            ListTile(
+              leading: const Icon(Icons.share),
+              title: const Text('مشاركة عبر التطبيقات'),
+              subtitle: const Text('اختر Messenger أو أي تطبيق مشاركة متاح'),
+              onTap: () {
+                Navigator.pop(ctx);
+                Share.share('$author على SD Lite:\\n$body', subject: 'منشور على SD Lite');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: const Text('نسخ نص المنشور'),
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: '$author على SD Lite:\\n$body'));
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ نص المنشور')));
+              },
+            ),
+            const ListTile(
+              leading: Icon(Icons.link),
+              title: Text('نسخ رابط المنشور'),
+              subtitle: Text('يتطلب إعداد رابط SD Lite العام وربطه بفتح المنشور داخل التطبيق.'),
+              enabled: false,
+            ),
+          ])),
+        ),
+      );
     } catch (_) {
       if (mounted) info('تعذرت المشاركة', 'حاول مرة أخرى بعد التحقق من اتصال الإنترنت.');
     }
@@ -546,6 +642,7 @@ class _MainPageState extends State<MainPage> {
     final postId = doc.id;
     final author = (p['authorName'] ?? 'مستخدم SD Lite').toString();
     final body = (p['body'] ?? '').toString();
+    final postTime = relativeTime(p['createdAt']);
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('likes').snapshots(),
       builder: (context, likesSnapshot) {
@@ -561,8 +658,16 @@ class _MainPageState extends State<MainPage> {
             return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         CircleAvatar(radius: 21, backgroundColor: navy, child: Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-        const SizedBox(width: 9), Expanded(child: Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
-        const Icon(Icons.public, color: Colors.black45, size: 18),
+        const SizedBox(width: 9),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 2),
+          Row(children: [
+            Text(postTime, style: const TextStyle(color: Colors.black54, fontSize: 11)),
+            const SizedBox(width: 5),
+            const Icon(Icons.public, color: Colors.black45, size: 13),
+          ]),
+        ])),
       ]),
       const SizedBox(height: 12), Text(body, style: const TextStyle(fontSize: 15, height: 1.55)),
       const SizedBox(height: 12),
@@ -597,7 +702,7 @@ class _MainPageState extends State<MainPage> {
           onLongPress: () => _chooseReaction(postId, myReaction),
         )),
         Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => _showComments(postId))),
-        Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => _sharePost(postId, author, body))),
+        Expanded(child: _postAction(Icons.send_rounded, 'مشاركة', Colors.black54, () => _sharePost(postId, author, body))),
       ]),
     ]));
           },
@@ -635,13 +740,37 @@ class _MainPageState extends State<MainPage> {
   Widget _postAction(IconData icon, String label, Color color, VoidCallback action) => TextButton.icon(onPressed: action, icon: Icon(icon, size: 19, color: color), label: Text(label, style: TextStyle(color: color, fontSize: 12)));
   Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: navy), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
   Widget profile() => ListView(padding: const EdgeInsets.all(20), children: [
-    const SizedBox(height: 24), CircleAvatar(radius: 46, backgroundColor: navy, child: Text(widget.user.characters.first, style: const TextStyle(fontSize: 38, color: Colors.white, fontWeight: FontWeight.bold))), const SizedBox(height: 14),
-    Text(widget.user, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const Text('عضو في SD Lite', textAlign: TextAlign.center),
-    const SizedBox(height: 24), Card(color: Colors.white, child: Column(children: [
-      ListTile(leading: const Icon(Icons.edit), title: const Text('تعديل الملف الشخصي'), onTap: () => info('الملف الشخصي','تعديل البيانات يحتاج إلى ربط الحساب بالخادم.')),
-      const Divider(height: 1), ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => info('المتابعة','ستتوفر هذه القائمة عند ربط الخادم.')),
-      const Divider(height: 1), ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () async { await FirebaseAuth.instance.signOut(); if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false); }),
-    ]))
+    const SizedBox(height: 24),
+    CircleAvatar(radius: 46, backgroundColor: navy, child: Text(widget.user.characters.first, style: const TextStyle(fontSize: 38, color: Colors.white, fontWeight: FontWeight.bold))),
+    const SizedBox(height: 14),
+    Text(widget.user, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+    const Text('عضو في SD Lite', textAlign: TextAlign.center),
+    const SizedBox(height: 24),
+    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('users').doc(widget.uid).snapshots(),
+      builder: (context, snapshot) {
+        final show = snapshot.data?.data()?['showOnlineStatus'] != false;
+        return Card(color: Colors.white, child: Column(children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.visibility_outlined),
+            title: const Text('إظهار حالة الظهور'),
+            subtitle: Text(show ? 'يمكن للآخرين معرفة أنك متصل وآخر ظهور لك' : 'لن تظهر حالة اتصالك أو آخر ظهورك للآخرين'),
+            value: show,
+            onChanged: _updatePresence,
+          ),
+          const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.edit), title: const Text('تعديل الملف الشخصي'), onTap: () => info('الملف الشخصي','تعديل البيانات يحتاج إلى ربط الحساب بالخادم.')),
+          const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => info('المتابعة','ستتوفر هذه القائمة عند ربط الخادم.')),
+          const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () async {
+            await _markOffline();
+            await FirebaseAuth.instance.signOut();
+            if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false);
+          }),
+        ]));
+      },
+    ),
   ]);
 }
 
