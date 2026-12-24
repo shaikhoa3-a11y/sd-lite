@@ -1748,12 +1748,15 @@ class _GroupChatPageState extends State<GroupChatPage> {
     setState(() => sending = true);
     controller.clear();
     try {
-      await ref.collection('messages').add({
+      final batch = FirebaseFirestore.instance.batch();
+      final messageRef = ref.collection('messages').doc();
+      batch.set(messageRef, {
         'senderId': widget.myUid, 'senderName': widget.myName,
         'body': body, 'createdAt': FieldValue.serverTimestamp(),
         'readBy': [widget.myUid], 'deliveredTo': [widget.myUid],
       });
-      await ref.update({'lastMessage': body, 'lastSenderId': widget.myUid, 'updatedAt': FieldValue.serverTimestamp()});
+      batch.update(ref, {'lastMessage': body, 'lastSenderId': widget.myUid, 'updatedAt': FieldValue.serverTimestamp()});
+      await batch.commit();
       final groupData = (await ref.get()).data() ?? <String, dynamic>{};
       final members = List<String>.from(groupData['memberIds'] ?? const []);
       for (final recipient in members.where((id) => id != widget.myUid)) {
@@ -1889,7 +1892,8 @@ class _ChatPageState extends State<ChatPage> {
     setState(() => _sending = true);
     _messageController.clear();
     try {
-      await _conversationRef.set({
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(_conversationRef, {
         'memberIds': [widget.myUid, widget.otherUid]..sort(),
         'memberNames': {
           widget.myUid: widget.myName,
@@ -1899,7 +1903,8 @@ class _ChatPageState extends State<ChatPage> {
         'lastSenderId': widget.myUid,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      await _conversationRef.collection('messages').add({
+      final messageRef = _conversationRef.collection('messages').doc();
+      batch.set(messageRef, {
         'senderId': widget.myUid,
         'senderName': widget.myName,
         'body': body,
@@ -1907,6 +1912,7 @@ class _ChatPageState extends State<ChatPage> {
         'readBy': [widget.myUid],
         'deliveredTo': [widget.myUid],
       });
+      await batch.commit();
       await _createInAppNotification(
         actorId: widget.myUid, actorName: widget.myName,
         recipientId: widget.otherUid, type: 'message',
