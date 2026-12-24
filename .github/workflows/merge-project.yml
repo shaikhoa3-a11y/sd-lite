@@ -1,0 +1,34 @@
+name: Merge SD Lite project archives
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract Android and backend files
+        run: |
+          set -e
+          mkdir -p android backend docs
+          unzip -o sd-lite-android-starter.zip -d android
+          unzip -o sd-lite-v1.3-backend-foundation.zip -d backend
+          mkdir -p /tmp/sd-lite-email
+          unzip -o sd-lite-v1.1-email-verification.zip -d /tmp/sd-lite-email
+          cp -R /tmp/sd-lite-email/backend/. backend/
+          cp /tmp/sd-lite-email/docs/OWNER_EMAIL_BOT.md docs/
+      - name: Commit merged project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android backend docs/OWNER_EMAIL_BOT.md
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Merge SD Lite Android and backend foundations"
+            git push
+          fi
