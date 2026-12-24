@@ -360,6 +360,51 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     ));
   }
 
+  Future<void> _createGroup(List<QueryDocumentSnapshot<Map<String, dynamic>>> users) async {
+    final selected = <String>{widget.uid};
+    final name = TextEditingController();
+    final group = await showDialog<Map<String, dynamic>>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+        title: const Text('إنشاء مجموعة'),
+        content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المجموعة')),
+          const SizedBox(height: 8),
+          SizedBox(height: 260, child: ListView(children: [
+            for (final person in users)
+              CheckboxListTile(
+                value: selected.contains(person.id),
+                title: Text((person.data()['displayName'] ?? 'مستخدم').toString()),
+                onChanged: (v) => refresh(() { if (v == true) { selected.add(person.id); } else { selected.remove(person.id); } }),
+              ),
+          ])),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(onPressed: selected.length < 2 || name.text.trim().isEmpty ? null : () => Navigator.pop(ctx, {'name': name.text.trim(), 'ids': selected.toList()}), child: const Text('إنشاء')),
+        ],
+      )),
+    ));
+    name.dispose();
+    if (group == null) return;
+    try {
+      final ids = (group['ids'] as List).cast<String>();
+      final names = <String, String>{widget.uid: widget.user};
+      for (final person in users) {
+        if (ids.contains(person.id)) names[person.id] = (person.data()['displayName'] ?? 'مستخدم').toString();
+      }
+      final ref = FirebaseFirestore.instance.collection('conversations').doc();
+      await ref.set({
+        'memberIds': ids, 'memberNames': names, 'isGroup': true,
+        'groupName': group['name'], 'createdBy': widget.uid,
+        'lastMessage': '', 'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => GroupChatPage(
+        conversationId: ref.id, groupName: group['name'] as String,
+        myUid: widget.uid, myName: widget.user,
+      )));
+    } catch (_) { if (mounted) info('تعذر إنشاء المجموعة', 'تحقق من قواعد Firestore وحاول مجدداً.'); }
+  }
+
   Widget _messagesPage() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
     stream: FirebaseFirestore.instance.collection('users').snapshots(),
     builder: (context, snapshot) {
@@ -374,6 +419,30 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       }
       return ListView(
         children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: FilledButton.tonalIcon(
+            onPressed: () => _createGroup(users), icon: const Icon(Icons.group_add),
+            label: const Text('إنشاء محادثة جماعية'),
+          )),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('conversations').where('memberIds', arrayContains: widget.uid).where('isGroup', isEqualTo: true).snapshots(),
+            builder: (context, groupSnap) {
+              final groups = groupSnap.data?.docs ?? [];
+              if (groups.isEmpty) return const SizedBox.shrink();
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text('مجموعاتي', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+                for (final g in groups)
+                  ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.groups)),
+                    title: Text((g.data()['groupName'] ?? 'مجموعة').toString()),
+                    subtitle: Text((g.data()['lastMessage'] ?? 'محادثة جماعية').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GroupChatPage(
+                      conversationId: g.id, groupName: (g.data()['groupName'] ?? 'مجموعة').toString(),
+                      myUid: widget.uid, myName: widget.user,
+                    ))),
+                  ),
+              ]);
+            },
+          ),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 18, 16, 8),
             child: Text('الأشخاص على SD Lite', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
@@ -1056,6 +1125,83 @@ class _SearchPageState extends State<SearchPage> {
 }
 
 
+class GroupChatPage extends StatefulWidget {
+  const GroupChatPage({super.key, required this.conversationId, required this.groupName, required this.myUid, required this.myName});
+  final String conversationId, groupName, myUid, myName;
+  @override
+  State<GroupChatPage> createState() => _GroupChatPageState();
+}
+
+class _GroupChatPageState extends State<GroupChatPage> {
+  final controller = TextEditingController();
+  bool sending = false;
+  DocumentReference<Map<String, dynamic>> get ref => FirebaseFirestore.instance.collection('conversations').doc(widget.conversationId);
+
+  Future<void> send() async {
+    final body = controller.text.trim();
+    if (body.isEmpty || sending) return;
+    setState(() => sending = true);
+    controller.clear();
+    try {
+      await ref.collection('messages').add({
+        'senderId': widget.myUid, 'senderName': widget.myName,
+        'body': body, 'createdAt': FieldValue.serverTimestamp(),
+        'readBy': [widget.myUid], 'deliveredTo': [widget.myUid],
+      });
+      await ref.update({'lastMessage': body, 'lastSenderId': widget.myUid, 'updatedAt': FieldValue.serverTimestamp()});
+    } catch (_) {
+      controller.text = body;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال الرسالة. راجع قواعد Firestore.')));
+    } finally { if (mounted) setState(() => sending = false); }
+  }
+
+  @override
+  void dispose() { controller.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    backgroundColor: pageBg,
+    appBar: AppBar(backgroundColor: Colors.white, title: Text(widget.groupName)),
+    body: Column(children: [
+      Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: ref.collection('messages').orderBy('createdAt').snapshots(),
+        builder: (context, snap) {
+          if (snap.hasError) return const Center(child: Text('تعذر تحميل رسائل المجموعة.'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final docs = snap.data!.docs;
+          for (final d in docs) {
+            final data = d.data();
+            final readBy = List<String>.from(data['readBy'] ?? const []);
+            if (data['senderId'] != widget.myUid && !readBy.contains(widget.myUid)) {
+              d.reference.update({'readBy': FieldValue.arrayUnion([widget.myUid]), 'deliveredTo': FieldValue.arrayUnion([widget.myUid])}).catchError((_) {});
+            }
+          }
+          if (docs.isEmpty) return const Center(child: Text('ابدأوا المحادثة برسالة 👋'));
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            for (final d in docs)
+              Align(
+                alignment: d.data()['senderId'] == widget.myUid ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+                  margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(color: d.data()['senderId'] == widget.myUid ? const Color(0xFFD9FDD3) : Colors.white, borderRadius: BorderRadius.circular(14)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (d.data()['senderId'] != widget.myUid) Text((d.data()['senderName'] ?? 'عضو').toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: navy)),
+                    Text((d.data()['body'] ?? '').toString()),
+                  ]),
+                ),
+              ),
+          ]);
+        },
+      )),
+      SafeArea(top: false, child: Container(color: Colors.white, padding: const EdgeInsets.all(8), child: Row(children: [
+        Expanded(child: TextField(controller: controller, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'اكتب رسالة...', border: OutlineInputBorder()))),
+        IconButton(onPressed: sending ? null : send, icon: sending ? const CircularProgressIndicator() : const Icon(Icons.send, color: navy)),
+      ]))),
+    ]),
+  ));
+}
+
 class ChatPage extends StatefulWidget {
   const ChatPage({
     super.key,
@@ -1178,6 +1324,16 @@ class _ChatPageState extends State<ChatPage> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final messages = snapshot.data!.docs;
+                for (final message in messages) {
+                  final data = message.data();
+                  final readBy = List<String>.from(data['readBy'] ?? const []);
+                  if (data['senderId'] != widget.myUid && !readBy.contains(widget.myUid)) {
+                    message.reference.update({
+                      'readBy': FieldValue.arrayUnion([widget.myUid]),
+                      'deliveredTo': FieldValue.arrayUnion([widget.myUid]),
+                    }).catchError((_) {});
+                  }
+                }
                 if (messages.isEmpty) {
                   return const Center(child: Text('ابدأ المحادثة برسالة ترحيب 👋'));
                 }
@@ -1199,8 +1355,18 @@ class _ChatPageState extends State<ChatPage> {
                           color: mine ? const Color(0xFFD9FDD3) : Colors.white,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: Text((data['body'] ?? '').toString(),
-                            style: const TextStyle(fontSize: 15, height: 1.4)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                          Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 15, height: 1.4)),
+                          if (mine) Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              List<String>.from(data['readBy'] ?? const []).contains(widget.otherUid)
+                                  ? 'قُرئت'
+                                  : (List<String>.from(data['deliveredTo'] ?? const []).contains(widget.otherUid) ? 'تم الوصول' : 'تم الإرسال'),
+                              style: const TextStyle(fontSize: 10, color: Colors.black54),
+                            ),
+                          ),
+                        ]),
                       ),
                     );
                   },
