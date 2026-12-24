@@ -288,7 +288,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(elevation: 0, titleSpacing: 16, title: const Text('SD Lite', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
-          _roundAction(Icons.search, () => info('البحث','سيتم تفعيل البحث عند ربط الخادم.')),
+          _roundAction(Icons.search, _openSearch),
           _roundAction(Icons.chat_bubble_outline, () => setState(() => tab = 2)),
           const SizedBox(width: 8),
         ]),
@@ -305,6 +305,12 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     ));
   }
   Widget _roundAction(IconData icon, VoidCallback action) => Padding(padding: const EdgeInsetsDirectional.only(start: 3), child: IconButton(style: IconButton.styleFrom(backgroundColor: pageBg), onPressed: action, icon: Icon(icon, size: 22)));
+  void _openSearch() {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => SearchPage(uid: widget.uid, userName: widget.user),
+    ));
+  }
+
   Widget _messagesPage() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
     stream: FirebaseFirestore.instance.collection('users').snapshots(),
     builder: (context, snapshot) {
@@ -772,6 +778,104 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       },
     ),
   ]);
+}
+
+
+class SearchPage extends StatefulWidget {
+  const SearchPage({super.key, required this.uid, required this.userName});
+  final String uid;
+  final String userName;
+  @override
+  State<SearchPage> createState() => _SearchPageState();
+}
+
+class _SearchPageState extends State<SearchPage> {
+  final TextEditingController _query = TextEditingController();
+  @override
+  void dispose() { _query.dispose(); super.dispose(); }
+  String get _term => _query.text.trim().toLowerCase();
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(title: const Text('البحث في SD Lite'), backgroundColor: Colors.white),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: TextField(
+            controller: _query,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'ابحث عن أشخاص أو منشورات...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _query.text.isEmpty ? null : IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () { _query.clear(); setState(() {}); },
+              ),
+              filled: true, fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            ),
+          ),
+        ),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('users').snapshots(),
+            builder: (context, userSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance.collection('posts').orderBy('createdAt', descending: true).snapshots(),
+              builder: (context, postSnap) {
+                if (userSnap.hasError || postSnap.hasError) return const Center(child: Text('تعذر تنفيذ البحث. تحقق من اتصال الإنترنت وقواعد Firestore.'));
+                if (!userSnap.hasData || !postSnap.hasData) return const Center(child: CircularProgressIndicator());
+                final term = _term;
+                final people = userSnap.data!.docs.where((d) {
+                  final name = (d.data()['displayName'] ?? '').toString().toLowerCase();
+                  return d.id != widget.uid && term.isNotEmpty && name.contains(term);
+                }).toList();
+                final posts = postSnap.data!.docs.where((d) {
+                  final data = d.data();
+                  final body = (data['body'] ?? '').toString().toLowerCase();
+                  final author = (data['authorName'] ?? '').toString().toLowerCase();
+                  return term.isNotEmpty && (body.contains(term) || author.contains(term));
+                }).toList();
+                if (term.isEmpty) return const Center(child: Text('اكتب كلمة للبحث عن الأشخاص والمنشورات.', style: TextStyle(color: Colors.black54)));
+                if (people.isEmpty && posts.isEmpty) return const Center(child: Text('لا توجد نتائج مطابقة.'));
+                return ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+                  if (people.isNotEmpty) ...[
+                    const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 6), child: Text('الأشخاص', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+                    for (final person in people)
+                      ListTile(
+                        leading: const CircleAvatar(child: Icon(Icons.person)),
+                        title: Text((person.data()['displayName'] ?? 'مستخدم SD Lite').toString()),
+                        subtitle: Text(person.data()['showOnlineStatus'] == false ? 'حالة الظهور مخفية' : person.data()['isOnline'] == true ? 'متصل الآن' : 'عضو في SD Lite'),
+                        trailing: const Icon(Icons.chat_bubble_outline),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
+                          myUid: widget.uid, myName: widget.userName, otherUid: person.id,
+                          otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
+                        ))),
+                      ),
+                  ],
+                  if (posts.isNotEmpty) ...[
+                    const Divider(),
+                    const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 6), child: Text('المنشورات', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+                    for (final post in posts)
+                      Card(color: Colors.white, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        child: ListTile(
+                          leading: const CircleAvatar(child: Icon(Icons.article_outlined)),
+                          title: Text((post.data()['authorName'] ?? 'مستخدم SD Lite').toString()),
+                          subtitle: Text((post.data()['body'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis),
+                          trailing: const Icon(Icons.public),
+                        )),
+                  ],
+                ]);
+              },
+            ),
+          ),
+        ),
+      ]),
+    ),
+  );
 }
 
 
