@@ -1,3 +1,14 @@
-import {readFile} from "node:fs/promises"; import {pool} from "./pool.js";
-const sql=await readFile(new URL("../../database/001_init.sql",import.meta.url),"utf8");
-try{await pool.query(sql);console.log("Database migration 001 applied.");}finally{await pool.end();}
+import { readFile } from "node:fs/promises";
+import { pool } from "./pool.js";
+
+const migrations = ["001_init.sql", "004_email_verification.sql"];
+
+try {
+  for (const file of migrations) {
+    const sql = await readFile(new URL(`../../database/${file}`, import.meta.url), "utf8");
+    await pool.query(sql);
+    console.log(`Database migration ${file} applied.`);
+  }
+} finally {
+  await pool.end();
+}
