@@ -474,9 +474,16 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget feed() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').orderBy('createdAt', descending: true).snapshots(),
+    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').snapshots(),
     builder: (context, snapshot) {
-      final docs = snapshot.data?.docs ?? [];
+      final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(snapshot.data?.docs ?? const []);
+      docs.sort((a, b) {
+        final av = a.data()['createdAt'];
+        final bv = b.data()['createdAt'];
+        final at = av is Timestamp ? av.millisecondsSinceEpoch : 0;
+        final bt = bv is Timestamp ? bv.millisecondsSinceEpoch : 0;
+        return bt.compareTo(at);
+      });
       return ListView(padding: EdgeInsets.zero, children: [
         Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
