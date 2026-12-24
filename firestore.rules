@@ -87,11 +87,18 @@ service cloud.firestore {
         allow read: if isConversationMember();
         allow create: if isConversationMember() && request.resource.data.senderId == request.auth.uid
           && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 5000;
-        allow update: if isConversationMember()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'deliveredTo'])
-          && request.auth.uid in request.resource.data.readBy
-          && request.auth.uid in request.resource.data.deliveredTo;
-        allow delete: if false;
+        allow update: if isConversationMember() && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'deliveredTo'])
+            && request.auth.uid in request.resource.data.readBy
+            && request.auth.uid in request.resource.data.deliveredTo)
+          ||
+          (resource.data.senderId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'editedAt'])
+            && request.resource.data.body is string
+            && request.resource.data.body.size() > 0
+            && request.resource.data.body.size() <= 5000)
+        );
+        allow delete: if isConversationMember() && resource.data.senderId == request.auth.uid;
       }
     }
   }
