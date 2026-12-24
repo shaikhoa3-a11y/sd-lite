@@ -272,15 +272,19 @@ class _MainPageState extends State<MainPage> {
     const SizedBox(height: 6), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
   ]));
   Future<void> _toggleLike(String postId, bool liked) async {
-    final ref = FirebaseFirestore.instance.collection('posts').doc(postId).collection('likes').doc(widget.uid);
+    final post = FirebaseFirestore.instance.collection('posts').doc(postId);
+    final likeRef = post.collection('likes').doc(widget.uid);
+    final reactionRef = post.collection('reactions').doc(widget.uid);
     try {
+      // Like and reactions are one exclusive choice, like Facebook.
+      await reactionRef.delete();
       if (liked) {
-        await ref.delete();
+        await likeRef.delete();
       } else {
-        await ref.set({'userId': widget.uid, 'createdAt': FieldValue.serverTimestamp()});
+        await likeRef.set({'userId': widget.uid, 'createdAt': FieldValue.serverTimestamp()});
       }
     } catch (_) {
-      if (mounted) info('تعذر تسجيل الإعجاب', 'قد تحتاج قواعد Firestore إلى التحديث. حاول لاحقاً.');
+      if (mounted) info('تعذر تسجيل الإعجاب', 'تحقق من قواعد Firestore ثم حاول مجدداً.');
     }
   }
 
@@ -309,8 +313,11 @@ class _MainPageState extends State<MainPage> {
       ),
     );
     if (selected == null) return;
-    final ref = FirebaseFirestore.instance.collection('posts').doc(postId).collection('reactions').doc(widget.uid);
+    final post = FirebaseFirestore.instance.collection('posts').doc(postId);
+    final ref = post.collection('reactions').doc(widget.uid);
     try {
+      // Selecting a reaction clears the ordinary like so only one choice is active.
+      await post.collection('likes').doc(widget.uid).delete();
       if (selected == 'remove') {
         await ref.delete();
       } else {
@@ -523,17 +530,14 @@ class _MainPageState extends State<MainPage> {
       ),
       const Divider(height: 18),
       Row(children: [
-        Expanded(child: _postAction(liked ? Icons.thumb_up : Icons.thumb_up_outlined, liked ? 'أعجبك' : 'إعجاب', liked ? const Color(0xFF1877F2) : Colors.black54, () => _toggleLike(postId, liked))),
-        Expanded(child: TextButton(
-          onPressed: () => _chooseReaction(postId, myReaction),
-          child: Text(
-            myReaction == null ? 'تفاعل' : "${postReactions.firstWhere((r) => r['id'] == myReaction, orElse: () => postReactions.first)['emoji']} ${postReactions.firstWhere((r) => r['id'] == myReaction, orElse: () => postReactions.first)['label']}",
-            style: TextStyle(color: myReaction == null ? Colors.black54 : navy, fontSize: 12, fontWeight: FontWeight.w600),
-            textAlign: TextAlign.center,
-          ),
+        Expanded(child: _unifiedLikeAction(
+          liked: liked,
+          reactionId: myReaction,
+          onTap: () => _toggleLike(postId, liked),
+          onLongPress: () => _chooseReaction(postId, myReaction),
         )),
         Expanded(child: _postAction(Icons.mode_comment_outlined, 'تعليق', Colors.black54, () => _showComments(postId))),
-        Expanded(child: _postAction(Icons.share_outlined, 'مشاركة', Colors.black54, () => _sharePost(postId, author, body))),
+        Expanded(child: _postAction(Icons.reply, 'مشاركة', Colors.black54, () => _sharePost(postId, author, body))),
       ]),
     ]));
           },
@@ -541,6 +545,33 @@ class _MainPageState extends State<MainPage> {
       },
     );
   }
+  Widget _unifiedLikeAction({required bool liked, required String? reactionId, required VoidCallback onTap, required VoidCallback onLongPress}) {
+    final reaction = reactionId == null ? null : postReactions.firstWhere(
+      (r) => r['id'] == reactionId,
+      orElse: () => postReactions.first,
+    );
+    final active = reaction != null || liked;
+    final icon = reaction?['emoji'] ?? (liked ? '👍' : '👍');
+    final label = reaction?['label'] ?? (liked ? 'أعجبك' : 'إعجاب');
+    final color = active ? const Color(0xFF1877F2) : Colors.black54;
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(icon, style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 6),
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600))),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _postAction(IconData icon, String label, Color color, VoidCallback action) => TextButton.icon(onPressed: action, icon: Icon(icon, size: 19, color: color), label: Text(label, style: TextStyle(color: color, fontSize: 12)));
   Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: navy), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
   Widget profile() => ListView(padding: const EdgeInsets.all(20), children: [
