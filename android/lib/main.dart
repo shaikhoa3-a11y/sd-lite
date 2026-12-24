@@ -10,7 +10,7 @@ const postReactions = <Map<String, String>>[
   {'id': 'zabet', 'label': 'ظابط', 'emoji': '🫶'},
   {'id': 'support', 'label': 'ادعمه', 'emoji': '🫂'},
   {'id': 'sad', 'label': 'احزنني', 'emoji': '😭'},
-  {'id': 'angry', 'label': 'شينة منك', 'emoji': '😡'},
+  {'id': 'angry', 'label': 'زعلتني', 'emoji': '😡'},
   {'id': 'cold', 'label': 'شتّت', 'emoji': '🥶'},
 ];
 Future<void> main() async {
