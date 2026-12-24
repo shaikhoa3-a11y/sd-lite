@@ -44,6 +44,10 @@ jobs:
         working-directory: build_app
         run: flutter pub get
 
+      - name: Analyze Dart and Flutter code
+        working-directory: build_app
+        run: flutter analyze
+
       - name: Build debug APK
         working-directory: build_app
         run: flutter build apk --debug
