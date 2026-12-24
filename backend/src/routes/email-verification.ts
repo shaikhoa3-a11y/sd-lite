@@ -25,7 +25,7 @@ export function emailVerificationRoutes(
       if (!user.rowCount || user.rows[0].email_verified_at) {
         return res.json({ message: 'إذا كان الحساب بحاجة إلى التحقق، فسيتم إرسال رسالة عند توفر ذلك.' });
       }
-      const result = await sendEmailVerification(pool, req.auth!.sub, email);
+      const result = await sendEmailVerification(pool, req.auth!.userId, email);
       if (!result.accepted && result.reason === 'cooldown') {
         return res.status(429).json({ message: 'انتظر قليلاً قبل طلب رمز جديد.' });
       }
@@ -35,7 +35,7 @@ export function emailVerificationRoutes(
     }
   });
 
-  router.post('/auth/email-verification/verify', authenticate, async (req: AuthRequest, res: Response) => {
+  router.post('/auth/email-verification/verify', authenticate, async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : '';
     const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
@@ -44,10 +44,10 @@ export function emailVerificationRoutes(
     try {
       const user = await pool.query(
         'SELECT id,email FROM users WHERE id=$1 AND lower(email)=lower($2)',
-        [req.auth!.sub, email]
+        [req.auth!.userId, email]
       );
       if (!user.rowCount) return res.status(400).json({ message: 'رمز التحقق غير صحيح أو منتهي الصلاحية.' });
-      const verified = await verifyEmailCode(pool, req.auth!.sub, email, code);
+      const verified = await verifyEmailCode(pool, req.auth!.userId, email, code);
       if (!verified) return res.status(400).json({ message: 'رمز التحقق غير صحيح أو منتهي الصلاحية.' });
       return res.json({ verified: true, message: 'تم التحقق من البريد الإلكتروني بنجاح.' });
     } catch {
