@@ -51,6 +51,14 @@ beforeEach(async () => {
     await setDoc(doc(db, 'conversations/directBlocked'), {
       memberIds: ['userA', 'userB'], isGroup: false,
     });
+    await setDoc(doc(db, 'users/userC'), { uid: 'userC', isSuspended: false });
+    await setDoc(doc(db, 'conversations/directOpen'), {
+      memberIds: ['userA', 'userC'], isGroup: false,
+    });
+    await setDoc(doc(db, 'conversations/directOpen/messages/messageA'), {
+      senderId: 'userA', senderName: 'A', body: 'hello',
+      readBy: ['userA'], deliveredTo: ['userA'],
+    });
     await setDoc(doc(db, 'friendRequests/acceptedBeforeBlock'), {
       fromUid: 'userA', toUid: 'userB', status: 'accepted',
     });
@@ -213,5 +221,20 @@ test('comment and reply authorship and metadata cannot be forged or rewritten', 
   }));
   await assertFails(updateDoc(doc(dbFor('userB'), 'posts/publicPost/comments/commentA/replies/replyB'), {
     authorId: 'userA',
+  }));
+});
+
+test('message recipients can append only their own read and delivery receipt', async () => {
+  await assertSucceeds(updateDoc(doc(dbFor('userC'), 'conversations/directOpen/messages/messageA'), {
+    readBy: ['userA', 'userC'],
+    deliveredTo: ['userA', 'userC'],
+  }));
+  await assertFails(updateDoc(doc(dbFor('userC'), 'conversations/directOpen/messages/messageA'), {
+    readBy: ['userA', 'userB', 'userC'],
+    deliveredTo: ['userA', 'userB', 'userC'],
+  }));
+  await assertFails(updateDoc(doc(dbFor('userA'), 'conversations/directOpen/messages/messageA'), {
+    readBy: ['userA', 'userC'],
+    deliveredTo: ['userA', 'userC'],
   }));
 });
