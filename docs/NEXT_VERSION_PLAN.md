@@ -6,7 +6,7 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 - Android first; Arabic RTL and English LTR.
 - Keep Firebase on the free Spark plan. Never enable Blaze/billing or request a payment method without the owner's explicit approval.
 - Email/password authentication and email-only verification; no SMS.
-- Do not enable Firebase Storage/Blaze. Evaluate Cloudinary as the first external media provider, but do not ship uploads until its current free-plan limits, account configuration, upload security, deletion flow, and privacy terms are verified. Never put an API secret in the mobile app.
+- Do not enable Firebase Storage/Blaze. Use the already selected ImageKit account as the external media provider, but do not ship uploads until its current free-plan limits, account configuration, upload security, deletion flow, and privacy terms are verified. Never put an API secret in the mobile app.
 - Do not expose a Friends-only audience until friendship-based post authorization is implemented and tested.
 - Build and test the consolidated release before asking the owner to install it.
 
@@ -35,7 +35,7 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 
 ### D. Profile and media readiness
 - Complete editable text profile fields (display name, nickname, bio, birthday, alternate email, phone, hobbies).
-- Add image/video attachments to posts, stories, and messages, plus profile and cover photos, using a verified external provider such as Cloudinary.
+- Add image/video attachments to posts, stories, and messages, plus profile and cover photos, using a verified external provider such as ImageKit.
 - Require secure upload configuration, file type/size/duration limits, ownership checks, deletion support, and a documented free-tier usage budget.
 - Do not ship nonfunctional image-picker/upload controls or store local-only image paths as if they were shared media.
 
@@ -89,7 +89,7 @@ Only trusted project owners should create documents in `admins`. The first owner
 ## Remaining release gates (do not mark complete prematurely)
 
 - English translations and a user-facing language selector are not yet implemented across the hard-coded Arabic UI.
-- Photo/video/avatar/cover uploads remain deferred; Cloudinary has been identified as a candidate but is not yet configured or integrated.
+- Photo/video/avatar/cover uploads remain deferred; ImageKit signing is present in the backend, but the Flutter upload client, server-side post-upload verification, and deletion flow are not yet integrated.
 - FCM push delivery is not enabled; current notifications are Firestore in-app records only. Background sounds require FCM configuration and device testing.
 - Notification sound selection requires bundled audio assets and a playback/notification plugin; do not represent a generic UI click as a notification tone.
 - Presence is based on app lifecycle events and is not guaranteed real-time.
@@ -97,7 +97,7 @@ Only trusted project owners should create documents in `admins`. The first owner
 - A production keystore, signed release APK/AAB, privacy policy, Google Play data-safety disclosures, and device-based end-to-end testing are still required before public launch.
 
 ## Explicitly deferred until external prerequisites are validated
-- Cloudinary upload integration: requires an owner-created Cloudinary account, verified free-tier limits, cloud name, and a secure upload configuration. A public unsigned preset is not treated as secure by default.
+- ImageKit upload integration: requires the ImageKit private key in server-only environment variables, the deployed API URL in the app, a Flutter upload client, server-side file ownership/type/size verification, deletion support, and a confirmed free-tier usage budget. A public unsigned preset is not treated as secure by default.
 - FCM background delivery: requires Firebase Messaging configuration, Android notification channels/permissions, and a trusted event sender. Do not enable Blaze or Cloud Functions as a workaround.
 - Full English translation and language selection until all visible strings are moved into localization resources.
 - User suspension/deletion and delegated moderator roles until a trusted server-side authorization path exists.
