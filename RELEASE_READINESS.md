@@ -1,16 +1,16 @@
 # ZUNO Release Readiness
 
-## Latest verified batch — 2026-12-25 12:58 Cairo
+## Current verified status — 2026-12-25
 
-- Android build #117 (run ID `51773471525`, commit `b0f7eb6cd6b0ecce51f38257c58ad3a60dff86bc`) succeeded: Flutter tests, Dart analysis, debug APK, release-mode validation AAB, and artifact uploads. The APK artifact SHA-256 is `ec14e134d9c204caaad75fa0143bc007c58ccbc469e4865783a7ee1ab20e8d54`; the validation AAB remains unsigned.
-- Supabase Edge Function CI #5 (run ID `51773676898`) succeeded: Deno type-check, deployed function/database health, and rejection of unauthenticated POST requests. The deployed `zuno-session` function is ACTIVE at version 2.
-- Supabase issue checks currently return no security or warning-severity issues; all three check categories report complete. Informational performance findings may remain.
-- The development-branch Firestore rules differ from the last production deployment. A comment-only commit `fbae7d1c841e9333a3d941a6d66bda9844a58da4` triggered emulator authorization workflow #34 (run ID `51774359032`); result must be checked before any deployment. No rules semantics changed in that trigger commit.
-- Firestore Rules Tests #34 (run ID `51774359032`) completed successfully on the current development-branch rules revision; dependency installation and the full emulator authorization suite both passed.
-- Added migration `zuno_foreign_key_indexes` with nine supporting foreign-key indexes; verified all nine public tables have RLS enabled and all nine indexes exist. Supabase security/health/performance checks currently show no warning-or-higher issues. Informational unused-index findings are expected before production traffic.
-- The production deployment workflow remains manual. After workflow #34 passes, the owner must run the existing deploy workflow from `main`, selecting `zuno-final-batch` as source and confirming `sd-lite-911b9`. Connected GitHub tools cannot dispatch manual workflows.
-- Still blocked: signed production APK/AAB until the owner's four existing signing secrets are valid; first Super Admin UID bootstrap in Firebase Console; real Firebase account end-to-end test; complete account deletion; published privacy policy/Play disclosures; and real-device/multi-account QA.
-- Supabase Edge Function currently provides Firebase-token session synchronization only. Other application features continue to use their existing Firestore paths; do not describe the whole Express backend as migrated.
+- Android build #118 (run ID `51779796906`) was triggered by the version bump to `0.1.1+2` on commit `ec6dd417f8629e50799f2728035febfe53a7f6a5`; it is queued at the time of this update. Do not call it a successful build until its jobs and artifacts are verified.
+- The latest previously completed Android build #117 succeeded on older commit `b0f7eb6cd6b0ecce51f38257c58ad3a60dff86bc`; its APK is a debug artifact and its validation AAB is unsigned, not Play-ready.
+- First-owner bootstrap workflow #1 (run ID `51778484832`) completed successfully on `main`; it verified the supplied Firebase Auth UID and created the protected Super Admin membership. The app must still be tested with that exact Firebase account on the newly built APK.
+- Firestore production rules deployment #9 (run ID `51774669135`) completed successfully for Firebase project `sd-lite-911b9`, using the tested development-branch rules source. Firestore Rules Tests #34 (run ID `51774359032`) also passed.
+- Supabase Edge Function CI #5 (run ID `51773676898`) passed. Only the `zuno-session` token/session synchronization function is deployed; this does not mean the full social or admin backend has migrated.
+- Supabase project `txximsjxldrnepsfomur` has nine RLS-enabled tables and nine supporting foreign-key indexes; prior security/health checks found no warning-or-higher issues.
+- Remaining release blockers: signed production APK/AAB using a secure, valid keystore and verified repository secrets; full account deletion with trusted recursive cleanup; publication of the completed privacy policy and Google Play Data safety/account-deletion disclosures; real-device and multi-account end-to-end/security QA; and confirmation that the Super Admin UI appears and works in the new build.
+- The previously exposed upload keystore material must not be reused for a production signing key. No signing secrets are changed or presumed valid by this update.
+- Branches `main` and `zuno-final-batch` remain divergent. Do not merge blindly; reconcile and test before making the development branch the production default.
 - Keep Firebase Spark, Firebase project `sd-lite-911b9`, Supabase project `txximsjxldrnepsfomur`, and Android package `com.shaikho.sd_lite`. No paid services were created.
 
 Last reviewed: 2026-12-25
