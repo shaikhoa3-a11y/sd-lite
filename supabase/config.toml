@@ -1,0 +1,4 @@
+project_id = "txximsjxldrnepsfomur"
+
+[functions.zuno-session]
+verify_jwt = false
