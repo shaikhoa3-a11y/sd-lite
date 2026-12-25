@@ -3408,46 +3408,20 @@ class PublicProfilePage extends StatelessWidget {
                     builder: (context, followers) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                       stream: FirebaseFirestore.instance.collection('follows')
                           .where('followerId', isEqualTo: profileUid).snapshots(),
-                      builder: (context, followingCount) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                        stream: FirebaseFirestore.instance.collection('friendships')
-                            .where('members', arrayContains: profileUid).snapshots(),
-                        builder: (context, friends) => Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            InkWell(
-                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: profileUid))),
-                              child: _profileMetric('المتابعون', followers.data?.docs.length ?? 0),
-                            ),
-                            InkWell(
-                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: profileUid))),
-                              child: _profileMetric('يتابع', followingCount.data?.docs.length ?? 0),
-                            ),
-                            InkWell(
-                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FriendsDirectoryPage(
-                                uid: profileUid, viewerUid: viewerUid, viewerName: viewerName,
-                              ))),
-                              child: _profileMetric('الأصدقاء', friends.data?.docs.length ?? 0),
-                            ),
-                          ],
+                      builder: (context, followingCount) => Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        InkWell(
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: profileUid))),
+                          child: _profileMetric('المتابعون', followers.data?.docs.length ?? 0),
                         ),
-                      ),
+                        InkWell(
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: profileUid))),
+                          child: _profileMetric('يتابع', followingCount.data?.docs.length ?? 0),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-                Card(
-                  color: Colors.white,
-                  margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-                  child: ListTile(
-                    leading: const Icon(Icons.people_alt_outlined, color: navy),
-                    title: const Text('قائمة الأصدقاء'),
-                    subtitle: const Text('عرض الأشخاص المرتبطين بهذا الحساب'),
-                    trailing: const Icon(Icons.chevron_left),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FriendsDirectoryPage(
-                      uid: profileUid, viewerUid: viewerUid, viewerName: viewerName,
-                    ))),
-                  ),
-                ),
-                const Divider(height: 18),
+
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Text('المنشورات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
