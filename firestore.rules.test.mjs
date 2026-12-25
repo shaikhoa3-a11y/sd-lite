@@ -348,4 +348,12 @@ test('block, report and notification writes reject forged or extra fields', asyn
     actorId: 'userA', actorName: 'A', recipientId: 'userB',
     type: 'message', body: 'hello', read: false, createdAt: Timestamp.now(),
   }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'notifications/notifUnsupportedType'), {
+    actorId: 'userA', actorName: 'A', recipientId: 'userC',
+    type: 'arbitrary', body: 'hello', read: false, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'notifications/notifEmptyBody'), {
+    actorId: 'userA', actorName: 'A', recipientId: 'userC',
+    type: 'message', body: '', read: false, createdAt: serverTimestamp(),
+  }));
 });
