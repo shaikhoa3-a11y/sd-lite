@@ -1,5 +1,15 @@
 # ZUNO Release Readiness
 
+## Verified status update — 2026-12-25 (post-build #108)
+
+- Android Build #108 (run ID `51770735378`) completed successfully on commit `6def52d4f9c43f640d1ee7420aab89287bad9b7e`: Flutter unit/widget tests, Dart analysis, debug APK, release-mode validation AAB, and artifact uploads all succeeded. Artifacts are `zuno-debug-apk` and `zuno-release-validation-aab`; the AAB is not signed and is not a Play-ready release.
+- Backend CI #31 (run ID `51770951565`) succeeded, including TypeScript compilation. The backend remains a separate, undeployed service and is not wired to the Flutter client (`ZUNO_API_BASE_URL` defaults to empty).
+- Firestore production rules deployment succeeded in run #8 (ID `51770375598`) for Firebase project `sd-lite-911b9`.
+- Added `PRIVACY_POLICY_DRAFT.md` as a non-publishable draft with explicit placeholders for the operator identity, contact, age policy, effective date, and public URL. It does not satisfy the published-policy requirement.
+- Added `ACCOUNT_DELETION_IMPLEMENTATION_PLAN.md` documenting the Firestore/Auth data inventory and safe server-side deletion requirements. Account deletion is still not implemented; the current client rules intentionally deny several necessary deletes, and the separate backend is not deployed or connected.
+- Remaining external/critical gates: owner bootstrap in Firebase Console; correct signing keystore/secrets and successful signed release workflow; trusted Spark-compatible HTTPS deletion backend and verified recursive cleanup; completion/publication of privacy policy and Play disclosures; real-device and multi-account QA.
+- Keep Firebase Spark, project `sd-lite-911b9`, and Android application ID `com.shaikho.sd_lite`. Do not enable Blaze or claim media upload/background push is active.
+
 ## Verified status update — 2026-12-25 (latest batch)
 
 - Firestore production rules deployment succeeded in GitHub Actions run #8 (ID `51770375598`) targeting Firebase project `sd-lite-911b9`; the workflow reran the emulator authorization suite before publishing rules. This supersedes older notes above that said the rules were still awaiting publication. It does not provision the first `admins/{uid}` owner document.
