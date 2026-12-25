@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 const appName = 'SD Lite';
+const appTagline = 'تواصل يجمعنا';
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
 String relativeTime(dynamic value) {
@@ -88,7 +89,7 @@ class _SDLiteBootstrapState extends State<SDLiteBootstrap> {
               SizedBox(height: 14),
               Text('SD Lite', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
               SizedBox(height: 4),
-              Text('تواصل يجمعنا', style: TextStyle(color: Colors.black54)),
+              Text(appTagline, style: TextStyle(color: Colors.black54)),
               SizedBox(height: 18),
               CircularProgressIndicator(),
             ])),
