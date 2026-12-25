@@ -42,6 +42,18 @@ beforeEach(async () => {
     await setDoc(doc(db, 'supportTickets/ticketA'), {
       userId: 'userA', subject: 'Need help', details: 'Please help me with this issue', category: 'technical', status: 'open',
     });
+    await setDoc(doc(db, 'conversations/groupA'), {
+      memberIds: ['userA', 'userB', 'userC'],
+      memberNames: { userA: 'A', userB: 'B', userC: 'C' },
+      isGroup: true, groupName: 'Group A', createdBy: 'userA',
+      memberRoles: { userA: 'owner', userB: 'moderator', userC: 'member' },
+    });
+    await setDoc(doc(db, 'conversations/directBlocked'), {
+      memberIds: ['userA', 'userB'], isGroup: false,
+    });
+    await setDoc(doc(db, 'blocks/userA_userB'), {
+      blockerId: 'userA', blockedId: 'userB',
+    });
   });
 });
 
@@ -101,4 +113,24 @@ test('users can read their own support tickets only', async () => {
 test('suspended accounts cannot access application collections', async () => {
   await assertSucceeds(getDoc(doc(dbFor('suspended'), 'users/suspended')));
   await assertFails(getDoc(doc(dbFor('suspended'), 'posts/publicPost')));
+});
+
+test('blocked users cannot access an existing direct conversation', async () => {
+  await assertFails(getDoc(doc(dbFor('userA'), 'conversations/directBlocked')));
+  await assertFails(getDoc(doc(dbFor('userB'), 'conversations/directBlocked')));
+});
+
+test('group moderators cannot grant or revoke moderator roles', async () => {
+  await assertFails(updateDoc(doc(dbFor('userB'), 'conversations/groupA'), {
+    memberRoles: { userA: 'owner', userB: 'owner', userC: 'member' },
+  }));
+  await assertSucceeds(updateDoc(doc(dbFor('userA'), 'conversations/groupA'), {
+    memberRoles: { userA: 'owner', userB: 'member', userC: 'moderator' },
+  }));
+});
+
+test('a blocked pair cannot create a new friend request', async () => {
+  await assertFails(setDoc(doc(dbFor('userA'), 'friendRequests/requestBlocked'), {
+    fromUid: 'userA', toUid: 'userB', status: 'pending',
+  }));
 });
