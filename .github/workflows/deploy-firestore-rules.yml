@@ -1,0 +1,81 @@
+name: Deploy ZUNO Firestore Rules
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch or commit containing the tested Firestore rules"
+        required: true
+        default: "zuno-final-batch"
+        type: string
+      confirm_project:
+        description: "Type sd-lite-911b9 to confirm the Firebase project"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify deployment target
+        shell: bash
+        env:
+          CONFIRM_PROJECT: ${{ inputs.confirm_project }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$CONFIRM_PROJECT" != "sd-lite-911b9" ]; then
+            echo "::error::Project confirmation did not match sd-lite-911b9"
+            exit 1
+          fi
+          if [ -z "$SOURCE_REF" ]; then
+            echo "::error::A source branch or commit is required"
+            exit 1
+          fi
+
+      - name: Checkout tested rules source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run Firestore Emulator authorization tests
+        run: npx firebase emulators:exec --only firestore --project demo-zuno-rules "npm run test:rules"
+
+      - name: Authenticate Firebase CLI
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_SERVICE_ACCOUNT_JSON:-}" ]; then
+            echo "::error::Missing GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_JSON"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/zuno-firebase-service-account.json"
+          python3 - "$RUNNER_TEMP/zuno-firebase-service-account.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as f:
+              account = json.load(f)
+          if account.get("project_id") != "sd-lite-911b9":
+              raise SystemExit("Service-account project_id must be sd-lite-911b9")
+          PY
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/zuno-firebase-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Deploy Firestore rules to the confirmed Spark project
+        run: npx firebase-tools deploy --only firestore:rules --project sd-lite-911b9 --non-interactive
+
+      - name: Remove temporary Firebase credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/zuno-firebase-service-account.json"
