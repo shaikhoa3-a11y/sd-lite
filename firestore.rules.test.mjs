@@ -180,3 +180,12 @@ test('public profile documents reject private contact fields', async () => {
     lastSeen: Timestamp.now(),
   }));
 });
+
+
+test('public profile visibility cannot be changed to an unenforced private mode', async () => {
+  await assertFails(setDoc(doc(dbFor('userA'), 'publicProfiles/userA'), {
+    uid: 'userA',
+    displayName: 'User A',
+    profileVisibility: 'friends',
+  }));
+});
