@@ -1,0 +1,52 @@
+# ZUNO Release Readiness
+
+Last reviewed: 2026-12-25
+
+This checklist distinguishes code already present from launch blockers that require external setup or real-device verification. A successful debug build is not a production release.
+
+## Confirmed project constraints
+- Android application package: `com.shaikho.sd_lite`
+- Firebase project: `sd-lite-911b9`
+- Firebase plan: Spark only. Do not enable Blaze, billing, or paid services.
+- Authentication: email/password with email verification.
+- Developer identity in the app: **Shaikho | شيخو**.
+- Do not change the Firebase project or Android package name.
+
+## Implemented in the current source
+- Arabic-first social app with text posts, stories, comments/replies, reactions, friend/follow flows, direct/group conversations, blocking/reporting, admin dashboard UI, and Firestore in-app notifications.
+- Developer credit on the app loading screen and login screen.
+- An in-app About page with developer attribution and a preliminary privacy notice.
+
+## Launch blockers — must be completed before public release
+
+### Critical: privacy and Firestore rules
+- Current `users/{userId}` rule allows every signed-in user to read every user document. The same documents include profile fields such as phone, birthday, and alternate email. This is a privacy exposure.
+- Do not simply restrict `users` reads without migrating the app's people/friends/followers/search/group-member lookups; those screens currently query the users collection.
+- Required remediation: split public profile fields into a public-readable profile collection and private account fields into owner-only documents; migrate readers/writers; then test every query and deploy reviewed rules from the Firebase Console.
+- Stories are currently readable by all signed-in users; audience/privacy controls need a product decision and matching rules.
+- Admin membership must be provisioned by the project owner in Firebase Console. Client-side admin self-promotion must remain impossible.
+- Test access rules with at least two normal accounts, one blocked pair, and an admin account before release.
+
+### Media and notifications
+- Firebase Storage is not available to this project on Spark. Do not enable Blaze to work around it.
+- No external media provider has been connected or security-reviewed. Images/video for posts, stories, messages, avatars, and covers are therefore not launch-ready.
+- FCM background push notifications and notification sounds are not configured or verified. Current notifications are Firestore in-app notifications only.
+- Do not embed provider secrets or service-account credentials in the Android client.
+
+### Product completeness and testing
+- The current interface is Arabic-first; complete English translations and RTL/LTR verification are still required before claiming bilingual support.
+- Presence is lifecycle-based and is not a guaranteed real-time heartbeat.
+- Delivery/read indicators are Firestore state indicators and need multi-device/offline testing.
+- Add and run automated tests; the current CI workflow runs static analysis and builds a debug APK, but does not provide a full functional/security test suite.
+- Test registration, email verification, password reset, feed privacy, edits/deletes, comments/replies/reactions, friend requests, blocks, group membership, messages, notifications, reports, and admin actions on real devices.
+
+### Legal and store release
+- Publish a complete privacy policy at a public URL and provide a real support/contact address.
+- Define and implement account/data deletion and data-retention procedures.
+- Complete Google Play Data safety, content rating, app access, target SDK, store listing, screenshots, and developer account details.
+- The public developer display name on Google Play is controlled by the Play Console developer account, not by the in-app credit.
+- Configure a production signing key securely in GitHub Actions secrets or the chosen secure build environment. Never commit the keystore or passwords.
+- Build, install, and verify a signed release APK/AAB. The existing CI artifact is a debug APK and is not suitable as the Play Store production artifact.
+
+## Current release decision
+**Not ready for public launch yet.** The developer attribution has been added in-app, but the privacy exposure, media/push configuration, localization, legal requirements, production signing, and end-to-end tests remain open. Keep Firebase on Spark and do not represent a debug APK as a production release.
