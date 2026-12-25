@@ -68,6 +68,42 @@ beforeEach(async () => {
   });
 });
 
+test('post creation enforces owner, audience, and the exact client schema', async () => {
+  const validPost = {
+    authorId: 'userA', authorName: 'A', body: 'Hello ZUNO',
+    audience: 'public', mentions: [], mentionNames: {}, likes: 0,
+    createdAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'posts/newPost'), validPost));
+  await assertFails(setDoc(doc(dbFor('userB'), 'posts/forgedPost'), {
+    ...validPost, authorId: 'userA',
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'posts/extraFieldPost'), {
+    ...validPost, isAdmin: true,
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'posts/unsupportedAudiencePost'), {
+    ...validPost, audience: 'friends',
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'posts/tooManyMentionsPost'), {
+    ...validPost, mentions: Array.from({ length: 11 }, (_, i) => 'user' + i),
+  }));
+});
+
+test('support ticket creation enforces the exact client schema and timestamps', async () => {
+  const validTicket = {
+    userId: 'userA', subject: 'Need help', details: 'Please help me with this issue',
+    category: 'technical', status: 'open',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'supportTickets/newTicket'), validTicket));
+  await assertFails(setDoc(doc(dbFor('userB'), 'supportTickets/forgedTicket'), {
+    ...validTicket, userId: 'userA',
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'supportTickets/extraTicket'), {
+    ...validTicket, adminReply: 'forged',
+  }));
+});
+
 after(async () => {
   await env.cleanup();
 });
