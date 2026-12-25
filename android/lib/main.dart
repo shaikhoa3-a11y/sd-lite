@@ -2430,7 +2430,8 @@ class _SearchPageState extends State<SearchPage> {
                 final term = _term;
                 final people = userSnap.data!.docs.where((d) {
                   final name = (d.data()['displayName'] ?? '').toString().toLowerCase();
-                  final linkId = term.startsWith('zuno://profile/') ? term.substring('zuno://profile/'.length) : term;\n                  return d.id != widget.uid && term.isNotEmpty && (name.contains(term) || d.id.toLowerCase() == linkId);
+                  final linkId = term.startsWith('zuno://profile/') ? term.substring('zuno://profile/'.length) : term;
+                  return d.id != widget.uid && term.isNotEmpty && (name.contains(term) || d.id.toLowerCase() == linkId);
                 }).toList();
                 final posts = postSnap.data!.docs.where((d) {
                   final data = d.data();
