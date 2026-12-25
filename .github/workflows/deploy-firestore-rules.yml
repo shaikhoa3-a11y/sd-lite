@@ -27,9 +27,9 @@ jobs:
           SOURCE_REF: ${{ github.event.inputs.source_ref }}
         run: |
           set -euo pipefail
-          CONFIRM_PROJECT="${CONFIRM_PROJECT//[$' \\t\\r\\n']/}"
+          CONFIRM_PROJECT="$(printf '%s' "$CONFIRM_PROJECT" | tr -d '[:space:]')"
           if [ "$CONFIRM_PROJECT" != "sd-lite-911b9" ]; then
-            printf '::error::Project confirmation mismatch (received length %s)\\n' "${#CONFIRM_PROJECT}"
+            printf '::error::Project confirmation mismatch (received length %s)\n' "${#CONFIRM_PROJECT}"
             exit 1
           fi
           if [ -z "$SOURCE_REF" ]; then
