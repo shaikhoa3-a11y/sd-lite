@@ -62,7 +62,24 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
         run: |
           set -euo pipefail
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > build_app/android/app/upload-keystore.jks
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          encoded = "".join(os.environ["ANDROID_KEYSTORE_BASE64"].split())
+          try:
+              keystore = base64.b64decode(encoded, validate=True)
+          except Exception as exc:
+              raise SystemExit("ANDROID_KEYSTORE_BASE64 is not valid Base64; update the repository secret.") from exc
+          if not keystore:
+              raise SystemExit("ANDROID_KEYSTORE_BASE64 decoded to an empty file.")
+          Path("build_app/android/app/upload-keystore.jks").write_bytes(keystore)
+          PY
+          if ! keytool -list -keystore build_app/android/app/upload-keystore.jks -storepass "$ANDROID_STORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::The keystore, store password, or key alias is invalid. Check the four signing secrets; do not paste them into chat."
+            exit 1
+          fi
           {
             printf 'storePassword=%s\n' "$ANDROID_STORE_PASSWORD"
             printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
