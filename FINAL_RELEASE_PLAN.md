@@ -161,3 +161,6 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - Live authenticated function call has not been exercised with a real Firebase account in this environment. Do not claim end-to-end production readiness yet.
 - Render's direct free-service creation was rejected with HTTP 402 requesting payment information; no service was created and no paid resource was provisioned.
 - Outstanding release gates: verify current CI on latest branch head; authenticated Edge Function integration test; migrate/verify remaining backend routes if required; complete account deletion and privacy policy; establish Super Admin owner record; configure a valid Android upload keystore and produce a signed, verified AAB/APK; complete device testing and Play Console review.
+
+
+- Latest Edge Function CI smoke test (run `51773676898`) passed: Deno type-check succeeded; live GET health returned `{"ok":true,"database":"reachable"}`; POST without a Firebase token returned HTTP 401 with `missing_firebase_token`. This verifies deployed function reachability, server-side database credentials, and rejection of unauthenticated requests; a real Firebase-user token flow still requires an authenticated app test.
