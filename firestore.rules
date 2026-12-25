@@ -189,6 +189,25 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /supportTickets/{ticketId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() >= 4
+        && request.resource.data.subject.size() <= 100
+        && request.resource.data.details is string
+        && request.resource.data.details.size() >= 10
+        && request.resource.data.details.size() <= 2000
+        && request.resource.data.category in ['technical', 'account', 'suggestion']
+        && request.resource.data.status == 'open';
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt'])
+        && request.resource.data.status in ['open', 'in_progress', 'resolved', 'closed']
+        && (!('adminReply' in request.resource.data) || request.resource.data.adminReply is string);
+      allow delete: if false;
+    }
+
     match /notifications/{notificationId} {
       allow read: if signedIn() && resource.data.recipientId == request.auth.uid;
       allow create: if signedIn()
