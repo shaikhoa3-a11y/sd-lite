@@ -45,6 +45,10 @@ Do not use real user data for destructive tests.
 | Notifications | Recipient reads and marks own notification read | Allow |
 | Notifications | Another user reads or edits it | Deny |
 | Messages | Non-member reads conversation/messages | Deny |
+| Conversations | A creates a two-member direct conversation with names for both members | Allow |
+| Conversations | A creates a direct conversation with extra fields or more than two members | Deny |
+| Groups | A creates a group with A as creator/owner and roles for all members | Allow |
+| Groups | A creates a group claiming another creator or omitting a member role | Deny |
 | Messages | A sends message as A in a conversation A belongs to | Allow |
 | Suspended account | E accesses posts, conversations, reports, or support as an ordinary user | Deny |
 
@@ -67,3 +71,9 @@ Rules are not query filters. For each collection query used by the app, verify t
 5. Keep the app release blocked until these checks pass.
 
 A successful Flutter CI run or debug APK build is **not** evidence that these authorization tests passed.
+
+
+## Latest automated coverage
+- Firestore Emulator workflow runs #31 and #32 both passed on 2026-12-25.
+- The current test file reports **23 passing tests**. The added cases cover valid/invalid direct conversation and group creation schemas.
+- This remains a subset of the required matrix. In particular, production-like query compatibility and real multi-account behavior must still be tested before publishing rules.
