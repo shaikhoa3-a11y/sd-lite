@@ -9,12 +9,24 @@ if (!secret || Buffer.byteLength(secret) < 32) {
 const hmac = (value: string) =>
   crypto.createHmac('sha256', secret).update(value).digest('hex');
 
-const transporter = process.env.RESEND_API_KEY ? null : nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT || 587),
-  secure: process.env.SMTP_SECURE === 'true',
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-});
+let transporter: nodemailer.Transporter | null = null;
+function smtpTransport() {
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!host || !user || !pass) {
+    throw new Error('Configure RESEND_API_KEY or SMTP_HOST, SMTP_USER, and SMTP_PASS.');
+  }
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: process.env.SMTP_SECURE === 'true',
+      auth: { user, pass },
+    });
+  }
+  return transporter;
+}
 
 async function deliverEmail(to: string, subject: string, text: string) {
   const from = process.env.EMAIL_FROM;
@@ -31,8 +43,7 @@ async function deliverEmail(to: string, subject: string, text: string) {
     if (!response.ok) throw new Error(`Resend delivery failed: ${response.status}`);
     return;
   }
-  if (!transporter) throw new Error('Email transport is not configured.');
-  await transporter.sendMail({ from, to, subject, text });
+  await smtpTransport().sendMail({ from, to, subject, text });
 }
 
 export function normalizeEmail(email: string): string {
@@ -41,52 +52,83 @@ export function normalizeEmail(email: string): string {
 
 export async function sendEmailVerification(pool: Pool, userId: string, rawEmail: string) {
   const email = normalizeEmail(rawEmail);
-  const settingsResult = await pool.query(
-    'SELECT * FROM email_verification_settings WHERE id=true'
-  );
-  const settings = settingsResult.rows[0];
-  if (!settings?.enabled) return { accepted: false as const, reason: 'disabled' as const };
+  const client = await pool.connect();
+  let code = '';
+  let codeHmac = '';
+  let subject = '';
+  let template = '';
+  let ttl = 0;
 
-  const recent = await pool.query(
-    `SELECT created_at FROM email_verification_codes
-     WHERE user_id=$1 AND created_at > now() - ($2 * interval '1 second')
-     ORDER BY created_at DESC LIMIT 1`,
-    [userId, settings.resend_cooldown_seconds]
-  );
-  if (recent.rowCount) return { accepted: false as const, reason: 'cooldown' as const };
-
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-  const expiresAt = new Date(Date.now() + settings.code_ttl_minutes * 60_000);
-  const codeHmac = hmac(`${userId}:${email}:${code}`);
-
-  await pool.query(
-    `UPDATE email_verification_codes SET consumed_at=now()
-     WHERE user_id=$1 AND consumed_at IS NULL`,
-    [userId]
-  );
-  await pool.query(
-    `INSERT INTO email_verification_codes
-      (user_id,email_normalized,code_hmac,expires_at)
-     VALUES ($1,$2,$3,$4)`,
-    [userId, email, codeHmac, expiresAt]
-  );
-
-  const template = String(settings.email_template_text)
-    .replaceAll('{{code}}', code)
-    .replaceAll('{{minutes}}', String(settings.code_ttl_minutes));
   try {
-    await deliverEmail(email, String(settings.email_subject), template);
+    await client.query('BEGIN');
+    const account = await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [userId]);
+    if (!account.rowCount) {
+      await client.query('ROLLBACK');
+      return { accepted: false as const, reason: 'not_found' as const };
+    }
+
+    const settingsResult = await client.query(
+      'SELECT * FROM email_verification_settings WHERE id=true'
+    );
+    const settings = settingsResult.rows[0];
+    if (!settings?.enabled) {
+      await client.query('ROLLBACK');
+      return { accepted: false as const, reason: 'disabled' as const };
+    }
+
+    const recent = await client.query(
+      `SELECT id FROM email_verification_codes
+       WHERE user_id=$1 AND created_at > now() - ($2 * interval '1 second')
+       ORDER BY created_at DESC LIMIT 1`,
+      [userId, settings.resend_cooldown_seconds]
+    );
+    if (recent.rowCount) {
+      await client.query('ROLLBACK');
+      return { accepted: false as const, reason: 'cooldown' as const };
+    }
+
+    code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    ttl = Number(settings.code_ttl_minutes);
+    codeHmac = hmac(`${userId}:${email}:${code}`);
+    subject = String(settings.email_subject);
+    template = String(settings.email_template_text)
+      .replaceAll('{{code}}', code)
+      .replaceAll('{{minutes}}', String(ttl));
+
+    await client.query(
+      `UPDATE email_verification_codes SET consumed_at=now()
+       WHERE user_id=$1 AND consumed_at IS NULL`,
+      [userId]
+    );
+    await client.query(
+      `INSERT INTO email_verification_codes
+        (user_id,email_normalized,code_hmac,expires_at)
+       VALUES ($1,$2,$3,now() + ($4 * interval '1 minute'))`,
+      [userId, email, codeHmac, ttl]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const provider = process.env.RESEND_API_KEY ? 'resend' : 'smtp';
+  try {
+    await deliverEmail(email, subject, template);
     await pool.query(
-      `INSERT INTO email_verification_delivery_events(user_id,email_domain,status)
-       VALUES ($1,$2,'sent')`,
-      [userId, email.split('@')[1] || 'invalid']
+      `INSERT INTO email_verification_delivery_events(user_id,email_domain,provider,status)
+       VALUES ($1,$2,$3,'sent')`,
+      [userId, email.split('@')[1] || 'invalid', provider]
     );
     return { accepted: true as const };
-  } catch (error) {
+  } catch {
     await pool.query(
-      `INSERT INTO email_verification_delivery_events(user_id,email_domain,status,error_code)
-       VALUES ($1,$2,'failed','smtp_delivery_failed')`,
-      [userId, email.split('@')[1] || 'invalid']
+      `INSERT INTO email_verification_delivery_events
+        (user_id,email_domain,provider,status,error_code)
+       VALUES ($1,$2,$3,'failed','email_delivery_failed')`,
+      [userId, email.split('@')[1] || 'invalid', provider]
     );
     await pool.query(
       `UPDATE email_verification_codes SET consumed_at=now()
@@ -101,55 +143,65 @@ export async function verifyEmailCode(
   pool: Pool, userId: string, rawEmail: string, code: string
 ) {
   const email = normalizeEmail(rawEmail);
-  if (!/^\d{6}$/.test(code)) return false;
+  if (!/^\\d{6}$/.test(code)) return false;
+
   const settingsResult = await pool.query(
     'SELECT max_attempts FROM email_verification_settings WHERE id=true'
   );
   const maxAttempts = Number(settingsResult.rows[0]?.max_attempts ?? 5);
-  const result = await pool.query(
-    `SELECT id,code_hmac,attempts FROM email_verification_codes
-     WHERE user_id=$1 AND email_normalized=$2
-       AND consumed_at IS NULL AND expires_at > now()
-     ORDER BY created_at DESC LIMIT 1`,
-    [userId, email]
-  );
-  if (!result.rowCount) return false;
-  const row = result.rows[0];
-  if (Number(row.attempts) >= maxAttempts) return false;
-
-  const candidate = Buffer.from(hmac(`${userId}:${email}:${code}`), 'hex');
-  const stored = Buffer.from(String(row.code_hmac), 'hex');
-  const matches = candidate.length === stored.length &&
-    crypto.timingSafeEqual(candidate, stored);
-
-  if (!matches) {
-    await pool.query(
-      'UPDATE email_verification_codes SET attempts=attempts+1 WHERE id=$1',
-      [row.id]
-    );
-    return false;
-  }
-
   const client = await pool.connect();
+
   try {
     await client.query('BEGIN');
-    const lock = await client.query(
-      `SELECT id FROM email_verification_codes
-       WHERE id=$1 AND consumed_at IS NULL AND expires_at > now()
+    const result = await client.query(
+      `SELECT id,code_hmac,attempts FROM email_verification_codes
+       WHERE user_id=$1 AND email_normalized=$2
+         AND consumed_at IS NULL AND expires_at > now()
+       ORDER BY created_at DESC LIMIT 1
        FOR UPDATE`,
-      [row.id]
+      [userId, email]
     );
-    if (!lock.rowCount) {
+    if (!result.rowCount) {
       await client.query('ROLLBACK');
       return false;
     }
+
+    const row = result.rows[0];
+    if (Number(row.attempts) >= maxAttempts) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    const candidate = Buffer.from(hmac(`${userId}:${email}:${code}`), 'hex');
+    const stored = Buffer.from(String(row.code_hmac), 'hex');
+    const matches = candidate.length === stored.length &&
+      crypto.timingSafeEqual(candidate, stored);
+
+    if (!matches) {
+      await client.query(
+        'UPDATE email_verification_codes SET attempts=attempts+1 WHERE id=$1',
+        [row.id]
+      );
+      await client.query('COMMIT');
+      return false;
+    }
+
+    const activated = await client.query(
+      `UPDATE users
+       SET email_verified_at=now(),
+           status=CASE WHEN status='pending' THEN 'active' ELSE status END
+       WHERE id=$1 AND status IN ('pending','active')
+       RETURNING id`,
+      [userId]
+    );
+    if (!activated.rowCount) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
     await client.query(
       'UPDATE email_verification_codes SET consumed_at=now() WHERE id=$1',
       [row.id]
-    );
-    await client.query(
-      'UPDATE users SET email_verified_at=now() WHERE id=$1',
-      [userId]
     );
     await client.query('COMMIT');
     return true;
