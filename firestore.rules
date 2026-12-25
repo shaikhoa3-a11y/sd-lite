@@ -117,9 +117,18 @@ service cloud.firestore {
       }
       match /comments/{commentId} {
         allow read: if canReadPost(postId);
-        allow create: if canReadPost(postId) && request.resource.data.authorId == request.auth.uid
-          && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 2000;
-        allow update, delete: if canReadPost(postId) && resource.data.authorId == request.auth.uid;
+        allow create: if canReadPost(postId)
+          && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'body', 'createdAt'])
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() <= 80
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+        // Comment editing is not exposed in the app; immutable comments avoid author/metadata forgery.
+        allow update: if false;
+        allow delete: if canReadPost(postId) && resource.data.authorId == request.auth.uid;
         match /reactions/{userId} {
           allow read: if canReadPost(postId);
           allow create, update: if canReadPost(postId) && request.auth.uid == userId
@@ -129,9 +138,18 @@ service cloud.firestore {
         }
         match /replies/{replyId} {
           allow read: if canReadPost(postId);
-          allow create: if canReadPost(postId) && request.resource.data.authorId == request.auth.uid
-            && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 2000;
-          allow update, delete: if canReadPost(postId) && resource.data.authorId == request.auth.uid;
+          allow create: if canReadPost(postId)
+            && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'body', 'createdAt'])
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.authorName is string
+            && request.resource.data.authorName.size() <= 80
+            && request.resource.data.body is string
+            && request.resource.data.body.size() > 0
+            && request.resource.data.body.size() <= 2000
+            && request.resource.data.createdAt == request.time;
+          // Reply editing is not exposed in the app; keep reply authorship immutable.
+          allow update: if false;
+          allow delete: if canReadPost(postId) && resource.data.authorId == request.auth.uid;
         }
       }
     }
