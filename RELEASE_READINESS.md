@@ -2,6 +2,13 @@
 
 Last reviewed: 2026-12-25
 
+## Latest development batch (branch: `zuno-final-batch`)
+- Fixed the malformed literal newline that caused the previous Flutter analyzer failure.
+- Added a post mention picker and in-app mention notification flow.
+- Added owner/member role metadata and owner-managed moderator assignment for group conversations.
+- Updated Firestore rules to permit owner-managed role metadata changes and to reject mention notifications when the recipient has explicitly disabled tagging.
+- These changes are on a development branch and are not yet merged into `main` or published to Firebase. Do not install or publish this branch until its CI build passes and the latest rules are published by the project owner.
+
 This checklist distinguishes code already present from launch blockers that require external setup or real-device verification. A successful debug build is not a production release.
 
 ## Confirmed project constraints
@@ -35,8 +42,8 @@ This checklist distinguishes code already present from launch blockers that requ
 - Avatar and cover currently accept direct public HTTPS image URLs. Device-gallery upload is not implemented because Firebase Storage is unavailable on Spark and no external media provider is configured.
 - Hobby selection is now a predefined multi-select list. Friend/follower/following counts are live Firestore query counts.
 - Privacy preferences are saved, but profile visibility, friends-only feed filtering, friend-request restrictions, and mention permissions are not yet fully enforced end-to-end. Do not treat the preference controls as a complete privacy boundary until the rules and every relevant query/action are updated and tested.
-- Group creator management exists, but separate moderator/admin roles and granular moderator permissions remain to be implemented.
-- Friend/follower mention picker and mention notifications remain to be implemented.
+- Group creation stores owner/member roles. The owner can assign or revoke a moderator role in group management. Granular moderator permissions (moderating posts/messages, join approvals, member removal) are not yet implemented; current group management remains owner-controlled.
+- Post composer now includes a picker for up to 10 public profiles that allow tagging, stores mention IDs/names on the post, and sends Firestore in-app mention notifications. This is a first implementation; test with multiple accounts and verify the target profile's `allowTagging` setting. Mention names are displayed as labels, not yet navigable profile links.
 ### Media and notifications
 - Firebase Storage is not available to this project on Spark. Do not enable Blaze to work around it.
 - No external media provider has been connected or security-reviewed. Images/video for posts, stories, messages, avatars, and covers are therefore not launch-ready.
