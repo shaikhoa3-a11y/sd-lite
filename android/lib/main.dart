@@ -571,19 +571,38 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     c.dispose();
     if (value == null || (value['body'] ?? '').toString().isEmpty) return;
     try {
-      await FirebaseFirestore.instance.collection('posts').add({
-        'authorId': widget.uid, 'authorName': widget.user, 'body': value['body'],
-        'audience': value['audience'], 'mentions': mentioned.keys.toList(),
-        'mentionNames': mentioned, 'likes': 0, 'createdAt': FieldValue.serverTimestamp(),
+      final postRef = FirebaseFirestore.instance.collection('posts').doc();
+      await postRef.set({
+        'authorId': widget.uid,
+        'authorName': widget.user,
+        'body': (value['body'] ?? '').toString(),
+        'audience': value['audience'] == 'onlyMe' ? 'onlyMe' : 'public',
+        'mentions': mentioned.keys.toList(),
+        'mentionNames': mentioned,
+        'likes': 0,
+        // Use a concrete Firestore Timestamp so the create rule receives the
+        // exact required type on every client/SDK version.
+        'createdAt': Timestamp.now(),
       });
+      final savedPost = await postRef.get();
+      if (!savedPost.exists) {
+        throw StateError('Post write could not be verified.');
+      }
       for (final recipient in mentioned.keys) {
-        await _createInAppNotification(
+        unawaited(_createInAppNotification(
           actorId: widget.uid, actorName: widget.user, recipientId: recipient,
           type: 'mention', body: 'أشار إليك في منشور.',
+        ));
+      }
+      if (mounted) {
+        setState(() => tab = 0);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم نشر منشورك وظهر في آخر المنشورات.')),
         );
       }
-      if (mounted) setState(() => tab = 0);
-    } catch (_) { if (mounted) info('تعذر النشر', 'تحقق من اتصال الإنترنت وإعدادات قاعدة البيانات ثم حاول مجدداً.'); }
+    } catch (error) {
+      if (mounted) info('تعذر النشر', 'لم يتم حفظ المنشور. التفاصيل: $error');
+    }
   }
 
   Future<void> _editPost(String postId, Map<String, dynamic> data) async {
@@ -1384,6 +1403,66 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           _profileCount('يتابع',FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:widget.uid)),
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              const Expanded(child: Text('منشوراتي', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+              TextButton.icon(
+                onPressed: addPost,
+                icon: const Icon(Icons.add),
+                label: const Text('منشور جديد'),
+              ),
+            ],
+          ),
+        ),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('posts')
+              .where('authorId', isEqualTo: widget.uid).snapshots(),
+          builder: (context, postsSnapshot) {
+            if (postsSnapshot.hasError) {
+              return const Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('تعذر تحميل منشوراتك. تحقق من اتصال الإنترنت وصلاحيات Firestore.'),
+              );
+            }
+            if (!postsSnapshot.hasData) {
+              return const Padding(
+                padding: EdgeInsets.all(18),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final ownPosts = [...postsSnapshot.data!.docs]..sort((a, b) {
+              final av = a.data()['createdAt'];
+              final bv = b.data()['createdAt'];
+              final at = av is Timestamp ? av.millisecondsSinceEpoch : 0;
+              final bt = bv is Timestamp ? bv.millisecondsSinceEpoch : 0;
+              return bt.compareTo(at);
+            });
+            if (ownPosts.isEmpty) {
+              return Card(
+                color: Colors.white,
+                margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(children: [
+                    const Icon(Icons.post_add_outlined, size: 36, color: navy),
+                    const SizedBox(height: 8),
+                    const Text('لم تنشر شيئاً بعد.'),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: addPost,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('ابدأ أول منشور'),
+                    ),
+                  ]),
+                ),
+              );
+            }
+            return Column(children: [for (final post in ownPosts) _postCard(post)]);
+          },
+        ),
         Card(color:Colors.white,margin:const EdgeInsets.all(14),child:Column(children:[
           ListTile(leading:const Icon(Icons.settings_outlined),title:const Text('الإعدادات'),subtitle:const Text('الحساب والخصوصية والأمان والوضع الاحترافي'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SettingsHomePage(uid:widget.uid,initial:data)))),
            const Divider(height:1),
@@ -1395,7 +1474,48 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           ListTile(leading:const Icon(Icons.support_agent_outlined),title:const Text('مركز المساعدة والإبلاغ عن مشكلة'),subtitle:const Text('أرسل مشكلة وتابع حالة طلبك'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SupportCenterPage(uid:widget.uid)))),
           ListTile(leading:const Icon(Icons.info_outline),title:const Text('حول تطبيق ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AboutZunoPage()))),
           ListTile(leading:const Icon(Icons.badge_outlined),title:const Text('معرّف حسابك'),subtitle:Text(widget.uid,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()async{await Clipboard.setData(ClipboardData(text:widget.uid));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ معرّف الحساب.')));}),
-          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),builder:(context,a)=>a.data?.exists==true?ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('لوحة إدارة ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminDashboardPage(uid:widget.uid)))):const SizedBox.shrink()),
+          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),
+            builder: (context, adminSnapshot) {
+              if (adminSnapshot.hasError) {
+                return ListTile(
+                  leading: const Icon(Icons.warning_amber_rounded, color: Colors.deepOrange),
+                  title: const Text('تعذر التحقق من صلاحية المالك'),
+                  subtitle: Text('خطأ قراءة الصلاحيات: ${adminSnapshot.error}. تحقق من اتصال Firestore.'),
+                );
+              }
+              if (adminSnapshot.connectionState == ConnectionState.waiting) {
+                return const ListTile(
+                  leading: Icon(Icons.admin_panel_settings_outlined),
+                  title: Text('جارٍ التحقق من صلاحية الإدارة...'),
+                );
+              }
+              if (adminSnapshot.data?.exists == true) {
+                final role = (adminSnapshot.data!.data()?['role'] ?? 'admin').toString();
+                return ListTile(
+                  leading: const Icon(Icons.admin_panel_settings_outlined, color: navy),
+                  title: const Text('لوحة إدارة ZUNO'),
+                  subtitle: Text(role == 'super_admin' ? 'تم التعرف على حساب مالك التطبيق' : 'حساب مشرف'),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(
+                    builder: (_) => AdminDashboardPage(uid: widget.uid),
+                  )),
+                );
+              }
+              return ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('صلاحية المالك غير موجودة لهذا الحساب'),
+                subtitle: const Text('افتح «معرّف حسابك» وقارنه بالمعرّف الذي استُخدم عند تهيئة المالك.'),
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: widget.uid));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('تم نسخ UID الحالي للحساب.')),
+                    );
+                  }
+                },
+              );
+            },
+          ),
           ListTile(leading:const Icon(Icons.logout),title:const Text('تسجيل الخروج'),onTap:()async{await _markOffline();await FirebaseAuth.instance.signOut();if(context.mounted)Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(r)=>false);}),
         ])),
       ]);
@@ -1485,9 +1605,13 @@ class _SettingsHomePageState extends State<SettingsHomePage> {
       await FirebaseFirestore.instance.collection('users').doc(widget.uid).set({
         'professionalMode': value, 'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value ? 'تم تفعيل الوضع الاحترافي.' : 'تم إيقاف الوضع الاحترافي.')));
-    } catch (_) {
-      if (mounted) { setState(() => professionalMode = !value); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر حفظ الوضع الاحترافي. تحقق من قواعد Firestore المنشورة.'))); }
+      final confirmed = await FirebaseFirestore.instance.collection('users').doc(widget.uid).get();
+      if (confirmed.data()?['professionalMode'] != value) {
+        throw StateError('لم يتم تأكيد حفظ إعداد الوضع الاحترافي.');
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value ? 'تم تفعيل الوضع الاحترافي وحفظه.' : 'تم إيقاف الوضع الاحترافي وحفظه.')));
+    } catch (error) {
+      if (mounted) { setState(() => professionalMode = !value); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر حفظ الوضع الاحترافي: $error'))); }
     } finally { if (mounted) setState(() => saving = false); }
   }
 
@@ -2105,8 +2229,28 @@ class AdminDashboardPage extends StatelessWidget {
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('admins').doc(uid).snapshots(),
         builder: (context, access) {
+          if (access.hasError) {
+            return Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('تعذر التحقق من صلاحية الإدارة من Firestore. التفاصيل: ${access.error}',
+                textAlign: TextAlign.center),
+            ));
+          }
           if (!access.hasData) return const Center(child: CircularProgressIndicator());
-          if (!access.data!.exists) return const Center(child: Text('ليس لديك صلاحية الوصول إلى لوحة الإدارة.'));
+          if (!access.data!.exists) return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.lock_outline, size: 42, color: Colors.deepOrange),
+              const SizedBox(height: 12),
+              const Text('هذا الحساب لا يملك عضوية إدارية في Firestore.',
+                textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              SelectableText('UID: $uid', textDirection: TextDirection.ltr),
+              const SizedBox(height: 8),
+              const Text('تحقق من أنك دخلت بالحساب نفسه الذي استُخدم لإنشاء مالك ZUNO.',
+                textAlign: TextAlign.center),
+            ]),
+          ));
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: FirebaseFirestore.instance.collection('reports').where('status', isEqualTo: 'open').snapshots(),
             builder: (context, reports) {
