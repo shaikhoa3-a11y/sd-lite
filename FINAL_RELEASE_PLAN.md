@@ -73,6 +73,17 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - [ ] Confirm the public Google Play developer display name in Play Console; in-app credit does not set the store developer name.
 - [ ] Install and smoke-test the signed release build before staged rollout.
 
+## Post-build #108 and final-batch follow-up — 2026-12-25
+
+- Android Build #108 (run ID `51770735378`) succeeded on commit `6def52d4f9c43f640d1ee7420aab89287bad9b7e`. Flutter tests, analysis, debug APK, release-mode validation AAB, and both artifact uploads passed. This does not produce a signed production AAB.
+- Firestore production rules deployment #8 (run ID `51770375598`) succeeded for `sd-lite-911b9`; do not repeat deployment unless rules change.
+- Backend CI #31 (run ID `51770951565`) succeeded. The Express/PostgreSQL backend is not deployed or configured in the Flutter client; `ZUNO_API_BASE_URL` remains empty by default.
+- Added `PRIVACY_POLICY_DRAFT.md` with clearly marked publication placeholders. It is not a published privacy policy.
+- Added `ACCOUNT_DELETION_IMPLEMENTATION_PLAN.md` with the current Firestore ownership inventory and secure deletion architecture. Deletion remains a release blocker because the client cannot safely perform recursive deletion and the trusted backend is not deployed/connected.
+- The signed-release workflow remains manual and requires the owner's valid four signing secrets. The earlier run failed Base64 keystore validation; no successful signed APK/AAB has been verified. Do not create or replace the upload key without the owner's explicit decision.
+- Remaining owner/external gates: bootstrap the first `admins/{uid}` Super Admin document in Firebase Console; configure and run signed release workflow; provide legal operator/contact/age policy and publish the reviewed privacy policy; deploy a trusted Spark-compatible deletion service; complete Play Console disclosures and real-device/multi-account QA.
+- Keep Firebase Spark, project `sd-lite-911b9`, and package `com.shaikho.sd_lite`. Media upload and background push remain deferred.
+
 ## Current verified status
 
 - [x] Password-reset request UI and Firebase Auth call added on `zuno-final-batch`; delivery and completion remain untested.
