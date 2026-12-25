@@ -143,7 +143,7 @@ export async function verifyEmailCode(
   pool: Pool, userId: string, rawEmail: string, code: string
 ) {
   const email = normalizeEmail(rawEmail);
-  if (!/^\\d{6}$/.test(code)) return false;
+  if (!/^\d{6}$/.test(code)) return false;
 
   const settingsResult = await pool.query(
     'SELECT max_attempts FROM email_verification_settings WHERE id=true'
