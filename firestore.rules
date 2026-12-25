@@ -227,6 +227,17 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
     }
 
+    match /stories/{storyId}/replies/{replyId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 1000;
+      allow update, delete: if signedIn() && resource.data.authorId == request.auth.uid;
+    }
+
     match /conversations/{conversationId} {
       function directPairNotBlocked(memberIds) {
         let otherUid = memberIds[0] == request.auth.uid ? memberIds[1] : memberIds[0];
