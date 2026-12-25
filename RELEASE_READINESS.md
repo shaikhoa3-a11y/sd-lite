@@ -2,6 +2,17 @@
 
 Last reviewed: 2026-12-25
 
+## Consolidated administration and safety batch
+- CI build **#91 passed**: the Super Admin-only management entry is connected to the admin dashboard.
+- Added an admin user-management screen with UID/name search, suspension and reactivation actions, mandatory suspension reason, and an append-only audit event for each action.
+- Admins can read user documents for moderation/support; ordinary users remain limited to their own private account document.
+- Firestore rules prevent users from changing their own moderation fields, prevent admins from suspending any account that has an admin membership, and deny suspended accounts access to application collections while retaining read access to their own status document.
+- The app checks suspension at session restoration and login, and listens for live suspension changes during an active session.
+- Group moderators can manage regular group membership; only the group owner can rename the group or grant/revoke moderator roles. Moderators cannot remove the owner or other moderators through the UI.
+- These new Firestore rules are committed to this branch but are **not published automatically**. They must be reviewed and tested before publication in Firebase Console.
+- The latest Android workflow runs for this batch are still being validated. Do not treat the batch as complete until the newest run succeeds.
+- User management currently loads up to 300 account documents in one view; it is not a full paginated user directory.
+
 ## Latest development batch (branch: `zuno-final-batch`)
 - Fixed the malformed literal newline that caused the previous Flutter analyzer failure.
 - Added a post mention picker and in-app mention notification flow.
@@ -55,7 +66,7 @@ This checklist distinguishes code already present from launch blockers that requ
 - Avatar and cover currently accept direct public HTTPS image URLs. Device-gallery upload is not implemented because Firebase Storage is unavailable on Spark and no external media provider is configured.
 - Hobby selection is now a predefined multi-select list. Friend/follower/following counts are live Firestore query counts.
 - Privacy preferences are saved. Unsupported profile-friends, friends-only post, and friends-of-friends request choices are disabled in the current UI rather than presented as working controls. These features remain deferred until authorization, queries, and multi-account tests are complete.
-- Group creation stores owner/member roles. The owner can assign or revoke a moderator role in group management. Moderators can remove group messages; message editing remains sender-only. Granular moderator permissions (moderating posts/messages, join approvals, member removal) are not yet implemented; current group management remains owner-controlled.
+- Group creation stores owner/member roles. The owner can assign or revoke moderator roles and rename the group. Moderators can manage regular group membership and remove group messages; they cannot change roles or rename the group. Message editing remains sender-only. Join approvals and broader moderation controls remain unimplemented.
 - Post composer now includes a picker for up to 10 public profiles that allow tagging, stores mention IDs/names on the post, and sends Firestore in-app mention notifications. This is a first implementation; test with multiple accounts and verify the target profile's `allowTagging` setting. Mention names are displayed as labels, not yet navigable profile links.
 ### Media and notifications
 - Firebase Storage is not available to this project on Spark. Do not enable Blaze to work around it.
@@ -82,8 +93,8 @@ This checklist distinguishes code already present from launch blockers that requ
 **Not ready for public launch yet.** The developer attribution has been added in-app, but the privacy exposure, media/push configuration, localization, legal requirements, production signing, and end-to-end tests remain open. Keep Firebase on Spark and do not represent a debug APK as a production release.
 
 ## Super Admin security foundation (new)
-- Added a protected `super_admin` role check in Firestore rules. The first owner account must still be bootstrapped manually by the project owner in Firebase Console.
-- Existing admin memberships remain recognized for compatibility, while only a super admin can list/manage admin membership documents.
-- Client-side self-promotion is denied; super-admin documents cannot be demoted or deleted through client rules.
-- Added append-only `adminAudit` rules for recording admin membership changes. The management UI and end-to-end rules tests are not yet complete.
-- These rules are committed to `zuno-final-batch` but are NOT automatically published to Firebase. Review and publish them in Firebase Console only after the full ruleset is tested. Do not treat this foundation as a completed Super Admin system.
+- Added a protected `super_admin` role check and a Super Admin-only admin-membership page. The first owner account must still be bootstrapped manually by the project owner in Firebase Console.
+- Existing admin memberships remain recognized for compatibility; only a super admin can list/manage admin membership documents. Client-side self-promotion is denied, and super-admin documents cannot be demoted or deleted through client rules.
+- Added admin user suspension/reactivation with audit events. Admin accounts are protected from being suspended through this UI/rules path. Suspended users are denied access to app collections by Firestore rules.
+- Added append-only `adminAudit` rules for admin membership and user status actions. These changes still require multi-account Firestore Rules tests and review.
+- The complete current ruleset is committed to `zuno-final-batch` but is NOT automatically published to Firebase. Review and publish it in Firebase Console only after the full ruleset is tested. Do not treat this as a production-ready moderation system until that verification is complete.
