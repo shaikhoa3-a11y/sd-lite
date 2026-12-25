@@ -1686,6 +1686,142 @@ class _SupportCenterPageState extends State<SupportCenterPage> {
   );
 }
 
+class _AdminTicketCard extends StatefulWidget {
+  const _AdminTicketCard({required this.ticket});
+  final QueryDocumentSnapshot<Map<String, dynamic>> ticket;
+
+  @override
+  State<_AdminTicketCard> createState() => _AdminTicketCardState();
+}
+
+class _AdminTicketCardState extends State<_AdminTicketCard> {
+  late final TextEditingController reply;
+  bool saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    reply = TextEditingController(
+      text: (widget.ticket.data()['adminReply'] ?? '').toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    reply.dispose();
+    super.dispose();
+  }
+
+  Future<void> _update({String? status, bool saveReply = false}) async {
+    if (saving) return;
+    setState(() => saving = true);
+    try {
+      final updates = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (status != null) updates['status'] = status;
+      if (saveReply) updates['adminReply'] = reply.text.trim();
+      await widget.ticket.reference.update(updates);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(saveReply ? 'تم حفظ رد الإدارة.' : 'تم تحديث حالة الطلب.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر حفظ التغيير. تحقق من صلاحيات الإدارة وقواعد Firestore.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.ticket.data();
+    final status = (data['status'] ?? 'open').toString();
+    final statusText = switch (status) {
+      'in_progress' => 'قيد المعالجة',
+      'resolved' => 'تم الحل',
+      'closed' => 'مغلق',
+      _ => 'مفتوح',
+    };
+    return Card(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    (data['subject'] ?? 'طلب مساعدة').toString(),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Chip(label: Text(statusText)),
+              ],
+            ),
+            Text('التصنيف: ${data['category'] ?? 'غير محدد'}'),
+            const SizedBox(height: 6),
+            Text((data['details'] ?? '').toString()),
+            const SizedBox(height: 6),
+            SelectableText(
+              'المستخدم: ${data['userId'] ?? ''}',
+              style: const TextStyle(fontSize: 11, color: Colors.black54),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reply,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                labelText: 'رد الإدارة للمستخدم',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonal(
+                onPressed: saving ? null : () => _update(saveReply: true),
+                child: const Text('حفظ الرد'),
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: saving || status == 'in_progress'
+                      ? null
+                      : () => _update(status: 'in_progress'),
+                  child: const Text('قيد المعالجة'),
+                ),
+                FilledButton(
+                  onPressed: saving || status == 'resolved'
+                      ? null
+                      : () => _update(status: 'resolved'),
+                  child: const Text('تم الحل'),
+                ),
+                TextButton(
+                  onPressed: saving || status == 'closed'
+                      ? null
+                      : () => _update(status: 'closed'),
+                  child: const Text('إغلاق الطلب'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class AdminDashboardPage extends StatelessWidget {
   const AdminDashboardPage({super.key, required this.uid});
   final String uid;
@@ -1754,16 +1890,17 @@ class AdminDashboardPage extends StatelessWidget {
                     if (tickets.hasError) return const Text('تعذر تحميل طلبات الدعم.');
                     if (!tickets.hasData) return const Center(child: CircularProgressIndicator());
                     if (tickets.data!.docs.isEmpty) return const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد طلبات دعم مفتوحة.'));
-                    return Column(children: [for (final ticket in tickets.data!.docs)
-                      Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text((ticket.data()['subject'] ?? 'طلب مساعدة').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
-                        Text((ticket.data()['details'] ?? '').toString()),
-                        Text('المستخدم: ${ticket.data()['userId'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
-                        Wrap(spacing: 8, children: [
-                          OutlinedButton(onPressed: () async { try { await ticket.reference.update({'status':'in_progress','updatedAt':FieldValue.serverTimestamp()}); } catch (_) { if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تحديث الطلب.'))); } }, child: const Text('قيد المعالجة')),
-                          FilledButton.tonal(onPressed: () async { try { await ticket.reference.update({'status':'resolved','updatedAt':FieldValue.serverTimestamp()}); } catch (_) { if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر إغلاق الطلب.'))); } }, child: const Text('تم الحل')),
-                        ]),
-                      ])))]);
+                    final ticketDocs = [...tickets.data!.docs]..sort((a, b) {
+                      final av = a.data()['createdAt'], bv = b.data()['createdAt'];
+                      if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
+                      return 0;
+                    });
+                    return Column(
+                      children: [
+                        for (final ticket in ticketDocs)
+                          _AdminTicketCard(ticket: ticket),
+                      ],
+                    );
                   },
                 ),
               ]);
