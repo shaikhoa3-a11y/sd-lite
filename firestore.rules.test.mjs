@@ -24,6 +24,8 @@ beforeEach(async () => {
     const db = context.firestore();
     await setDoc(doc(db, 'users/userA'), { uid: 'userA', isSuspended: false });
     await setDoc(doc(db, 'users/userB'), { uid: 'userB', isSuspended: false });
+    // Real app-created user profiles may predate the isSuspended field.
+    await setDoc(doc(db, 'users/userWithoutSuspensionFlag'), { uid: 'userWithoutSuspensionFlag', displayName: 'Legacy user' });
     await setDoc(doc(db, 'users/suspended'), { uid: 'suspended', isSuspended: true, suspensionReason: 'policy' });
     await setDoc(doc(db, 'admins/adminC'), { role: 'admin' });
     await setDoc(doc(db, 'admins/ownerD'), { role: 'super_admin' });
@@ -109,6 +111,17 @@ after(async () => {
 });
 
 const dbFor = (uid) => env.authenticatedContext(uid).firestore();
+
+test('accounts without an isSuspended field remain signed in for Firestore rules', async () => {
+  const db = dbFor('userWithoutSuspensionFlag');
+  await assertSucceeds(getDoc(doc(db, 'users/userWithoutSuspensionFlag')));
+  await assertSucceeds(setDoc(doc(db, 'posts/postWithoutSuspensionFlag'), {
+    authorId: 'userWithoutSuspensionFlag', authorName: 'Legacy user',
+    body: 'Can publish', audience: 'public', mentions: [], mentionNames: {},
+    likes: 0, createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(db, 'admins/userWithoutSuspensionFlag')));
+});
 
 test('users can read only their own private account document', async () => {
   await assertSucceeds(getDoc(doc(dbFor('userA'), 'users/userA')));
