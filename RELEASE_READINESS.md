@@ -53,9 +53,9 @@ This checklist distinguishes code already present from launch blockers that requ
 ## Launch blockers — must be completed before public release
 
 ### Critical: privacy and Firestore rules
-- The repository source now separates public profile fields into `publicProfiles/{userId}` and restricts `users/{userId}` reads to the account owner. Phone, birthday, and alternate email remain in the private `users` document.
+- The repository source separates public profile fields into `publicProfiles/{userId}`. `users/{userId}` remains private to its owner and authorized admins for moderation/support; phone, birthday, and alternate email remain in that private document.
 - People, friends, followers, blocked-user, search, messaging, and group-member lookups were migrated to `publicProfiles`.
-- The project owner has confirmed publishing the current rules in Firebase Console. Any later rule changes committed to GitHub must also be reviewed and published before installing the matching build.
+- An earlier rules version was published by the project owner. The current consolidated rules changes in this branch have not yet been confirmed as published; review and publish this exact latest rules file before installing the matching build.
 - Existing users are mirrored to `publicProfiles` when they next open the updated app. Users who have not opened it yet may not appear in people/search lists until they sign in and their public profile is created.
 - Verify every query and test with at least two ordinary accounts before public launch.
 - Stories remain visible to signed-in users while active, but Firestore now rejects direct reads after expiry and limits newly created stories to a maximum 24-hour lifetime. A separate audience/friends-only model is still deferred.
