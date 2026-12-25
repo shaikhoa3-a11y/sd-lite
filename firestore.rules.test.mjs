@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   assertFails,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, Timestamp, serverTimestamp } from 'firebase/firestore';
 import { readFile } from 'node:fs/promises';
 
 const projectId = 'demo-zuno-rules';
@@ -214,7 +214,7 @@ test('comment and reply authorship and metadata cannot be forged or rewritten', 
     authorId: 'userB',
   }));
   await assertSucceeds(setDoc(doc(dbFor('userB'), 'posts/publicPost/comments/commentA/replies/replyB'), {
-    authorId: 'userB', authorName: 'B', body: 'valid reply', createdAt: Timestamp.now(),
+    authorId: 'userB', authorName: 'B', body: 'valid reply', createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(dbFor('userB'), 'posts/publicPost/comments/commentA/replies/spoofed'), {
     authorId: 'userA', authorName: 'A', body: 'forged reply', createdAt: Timestamp.now(),
@@ -256,7 +256,7 @@ test('block, report and notification writes reject forged or extra fields', asyn
   }));
   await assertSucceeds(setDoc(doc(dbFor('userA'), 'notifications/notifValid'), {
     actorId: 'userA', actorName: 'A', recipientId: 'userC',
-    type: 'message', body: 'hello', read: false, createdAt: Timestamp.now(),
+    type: 'message', body: 'hello', read: false, createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(dbFor('userA'), 'notifications/notifBlocked'), {
     actorId: 'userA', actorName: 'A', recipientId: 'userB',
