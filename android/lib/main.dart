@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
 
+const appName = 'SD Lite';
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
 String relativeTime(dynamic value) {
@@ -103,7 +104,7 @@ class SDLiteApp extends StatelessWidget {
   const SDLiteApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'SD Lite', debugShowCheckedModeBanner: false,
+    title: appName, debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: pageBg,
       colorScheme: ColorScheme.fromSeed(seedColor: navy),
       appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Colors.black)),
