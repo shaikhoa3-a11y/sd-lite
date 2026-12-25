@@ -6,9 +6,12 @@ service cloud.firestore {
     // Suspended accounts retain read access to their own status document so the app
     // can display the reason, but cannot access other application collections.
     function signedIn() {
+      let accountPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      // Existing user documents created by older app versions may not contain
+      // isSuspended. Treat a missing flag as an active account, not a rules error.
       return authenticated()
-        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuspended != true);
+        && (!exists(accountPath)
+          || get(accountPath).data.get('isSuspended', false) != true);
     }
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
