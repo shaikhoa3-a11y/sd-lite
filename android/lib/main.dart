@@ -7,6 +7,10 @@ import 'package:flutter/services.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
+
+bool canRetryFriendRequest(String? status) =>
+    status == null || status == 'rejected';
+
 String relativeTime(dynamic value) {
   if (value is! Timestamp) return 'الآن';
   final d = DateTime.now().difference(value.toDate());
@@ -1385,15 +1389,25 @@ class _FriendsPageState extends State<FriendsPage> {
   String _pair(String a, String b) { final ids = [a, b]..sort(); return '${ids[0]}_${ids[1]}'; }
   Future<void> _notify(String recipient, String type, String body) async {
     if (recipient == widget.uid) return;
-    await FirebaseFirestore.instance.collection('notifications').add({
-      'recipientId': recipient, 'actorId': widget.uid, 'actorName': widget.userName,
-      'type': type, 'body': body, 'read': false, 'createdAt': FieldValue.serverTimestamp(),
-    });
+    try {
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'recipientId': recipient, 'actorId': widget.uid, 'actorName': widget.userName,
+        'type': type, 'body': body, 'read': false, 'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // A notification failure must not turn a successful friendship action into a failure.
+    }
   }
   Future<void> _sendRequest(String target, String targetName) async {
     final ref = _requests.doc('${widget.uid}_$target');
     try {
-      if ((await ref.get()).exists) return;
+      final existing = await ref.get();
+      if (existing.exists) {
+        final status = (existing.data()?['status'] ?? '').toString();
+        if (!canRetryFriendRequest(status)) return;
+        // A rejected request may be removed by its original sender and sent again.
+        await ref.delete();
+      }
       await ref.set({'fromUid':widget.uid,'fromName':widget.userName,'toUid':target,'toName':targetName,'status':'pending','createdAt':FieldValue.serverTimestamp()});
       await _notify(target,'friend_request','أرسل إليك طلب صداقة.');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إرسال طلب الصداقة.')));
