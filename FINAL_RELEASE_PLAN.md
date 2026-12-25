@@ -2,9 +2,9 @@
 
 Last verified: 2026-12-25
 Development branch: `zuno-final-batch`
-Verified development build: GitHub Actions run #95 (ID `51715322807`)
-Verified commit: `dd6b186284527fb8aaa6fa1b681909819a9f9b46`
-Artifact: `zuno-debug-apk` (debug only; not a production release)
+Verified development build: GitHub Actions run #103 (ID `51742917533`)
+Verified commit: `9a03169b6355bd28a6483ce3e5a293ddf74b8207`
+Artifacts: `zuno-debug-apk` and `zuno-release-validation-aab` (the AAB is an unsigned validation build, not a Play-ready signed release)
 
 ## Release policy
 
@@ -103,3 +103,12 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - Added password change using Firebase Authentication re-authentication with the current password; password reset remains available from login.
 - Added an opt-in Professional Mode preference and a creator dashboard with live post, follower, and reaction counts. These are basic in-app metrics, not monetization or ad-reach analytics.
 - These UI changes are committed to `zuno-final-batch`; automated CI and device verification are still required. This does not close the outstanding privacy/rules, account deletion, media/push, localization, legal, signing, or Play Console release gates.
+
+
+## Android build #103 verification — 2026-12-25
+- GitHub Actions run #103 (ID `51742917533`) completed with conclusion `success` on commit `9a03169b6355bd28a6483ce3e5a293ddf74b8207`.
+- Flutter dependency resolution, unit/widget tests, Dart/Flutter analysis, debug APK build, release-mode AAB validation build, and both artifact uploads all succeeded.
+- Uploaded artifacts: `zuno-debug-apk` (artifact ID `17832109648`) and `zuno-release-validation-aab` (artifact ID `17832975349`). Both artifacts are temporary GitHub Actions outputs; the AAB is not a signed production bundle.
+- Firestore Rules CI runs #31 and #32 remain the latest verified rules-emulator runs (both successful, 23 tests reported). Comparing their latest tested commit to the Android #103 commit shows no subsequent changes to `firestore.rules` or `firestore.rules.test.mjs`; this does not constitute a full multi-account/device test or Firebase deployment.
+- The build confirms compilation and the repository's current automated Flutter tests only. It does not prove Firebase rules publication, owner bootstrap, real-device behavior, data deletion, media/push delivery, production signing, or Play compliance.
+- Release decision remains **NOT READY for public launch** until the remaining release gates below are closed.
