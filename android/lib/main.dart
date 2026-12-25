@@ -613,6 +613,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(elevation: 0, leadingWidth: 112, leading: Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).snapshots(), builder: (context, snap) { final avatar=(snap.data?.data()?['avatarUrl'] ?? '').toString(); final name=(snap.data?.data()?['displayName'] ?? widget.user).toString(); return InkWell(borderRadius: BorderRadius.circular(24), onTap: () => setState(() => tab=4), child: Row(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 19, backgroundColor: navy, backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null, child: avatar.startsWith('https://') ? null : Text(name.isNotEmpty ? name.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))), const SizedBox(width: 5), Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)))])); })), titleSpacing: 8, title: const Text('ZUNO', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
+          _roundAction(Icons.settings_outlined, _openSettings),
           _roundAction(Icons.search, _openSearch),
           _roundAction(Icons.chat_bubble_outline, () => setState(() => tab = 2)),
           const SizedBox(width: 8),
@@ -634,6 +635,18 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     Navigator.push(context, MaterialPageRoute(
       builder: (_) => SearchPage(uid: widget.uid, userName: widget.user),
     ));
+  }
+
+  Future<void> _openSettings() async {
+    try {
+      final snapshot = await FirebaseFirestore.instance.collection('users').doc(widget.uid).get();
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsHomePage(
+        uid: widget.uid, initial: snapshot.data() ?? <String, dynamic>{},
+      )));
+    } catch (_) {
+      if (mounted) info('تعذر فتح الإعدادات', 'تحقق من اتصال الإنترنت ثم حاول مجدداً.');
+    }
   }
 
   Future<void> _createGroup(List<QueryDocumentSnapshot<Map<String, dynamic>>> users) async {
