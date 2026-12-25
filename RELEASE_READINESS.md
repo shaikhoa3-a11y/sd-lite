@@ -223,3 +223,9 @@ This checklist distinguishes code already present from launch blockers that requ
 
 
 - Latest Edge Function CI smoke test (run `51773676898`) passed: Deno type-check succeeded; live GET health returned `{"ok":true,"database":"reachable"}`; POST without a Firebase token returned HTTP 401 with `missing_firebase_token`. This verifies deployed function reachability, server-side database credentials, and rejection of unauthenticated requests; a real Firebase-user token flow still requires an authenticated app test.
+
+
+## Verified Firestore production deployment — 2026-12-25
+- Deploy workflow #9 (run ID `51774669135`) completed successfully on `main` using the tested rules source from `zuno-final-batch` and confirmed Firebase project `sd-lite-911b9`.
+- Verified every deployment job step succeeded: target verification, tested-source checkout, dependency installation, Firestore Emulator authorization tests, Firebase CLI authentication, actual Firestore rules deployment, and temporary-credential cleanup.
+- This supersedes prior checklist statements that the current development-branch rules were awaiting production publication. The rules deployment is confirmed; it does not create the first `admins/{uid}` Super Admin membership document or complete end-to-end app QA.
