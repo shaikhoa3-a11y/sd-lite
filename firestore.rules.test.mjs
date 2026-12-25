@@ -140,6 +140,30 @@ test('group moderators cannot grant or revoke moderator roles', async () => {
   }));
 });
 
+test('friend requests and follows enforce ownership, schema, and document IDs', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'friendRequests/userA_userC'), {
+    fromUid: 'userA', fromName: 'A', toUid: 'userC', toName: 'C',
+    status: 'pending', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'friendRequests/wrongId'), {
+    fromUid: 'userA', fromName: 'A', toUid: 'userC', toName: 'C',
+    status: 'pending', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'friendRequests/userA_userC_extra'), {
+    fromUid: 'userA', fromName: 'A', toUid: 'userC', toName: 'C',
+    status: 'pending', createdAt: serverTimestamp(), forged: true,
+  }));
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'follows/userA_userC'), {
+    followerId: 'userA', followingId: 'userC', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'follows/wrongId'), {
+    followerId: 'userA', followingId: 'userC', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'follows/userA_userC'), {
+    followerId: 'userB', followingId: 'userC', createdAt: serverTimestamp(),
+  }));
+});
+
 test('a blocked pair cannot create a new friend request', async () => {
   await assertFails(setDoc(doc(dbFor('userA'), 'friendRequests/requestBlocked'), {
     fromUid: 'userA', toUid: 'userB', status: 'pending',
