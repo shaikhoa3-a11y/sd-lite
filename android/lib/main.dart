@@ -1428,9 +1428,19 @@ class _FriendsPageState extends State<FriendsPage> {
   Future<void> _removeFriend(String otherUid) async {
     final ids=[widget.uid,otherUid]..sort();
     try {
-      await FirebaseFirestore.instance.collection('friendships').doc('${ids[0]}_${ids[1]}').delete();
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حذف الصديق.')));
-    } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر حذف الصديق.'))); }
+      final db = FirebaseFirestore.instance;
+      await db.collection('friendships').doc('${ids[0]}_${ids[1]}').delete();
+      // Clear either direction's accepted request so either person can reconnect later.
+      final requestRefs = [
+        _requests.doc('${widget.uid}_$otherUid'),
+        _requests.doc('${otherUid}_${widget.uid}'),
+      ];
+      for (final requestRef in requestRefs) {
+        final request = await requestRef.get();
+        if (request.exists) await requestRef.delete();
+      }
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حذف الصديق، ويمكن إرسال طلب جديد لاحقاً.')));
+    } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تمت إزالة الصداقة أو تعذر تنظيف الطلب القديم. حاول تحديث الصفحة.'))); }
   }
   Future<void> _toggleFollow(String target,String targetName,bool following) async {
     final ref=FirebaseFirestore.instance.collection('follows').doc('${widget.uid}_$target');
