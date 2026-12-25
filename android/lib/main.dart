@@ -1471,7 +1471,46 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             if(ids.isEmpty)return const Padding(padding:EdgeInsets.all(16),child:Text('لم تضف أصدقاء بعد. ابحث عن أشخاص وأرسل طلب صداقة.',textAlign:TextAlign.center));
             return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('publicProfiles').where(FieldPath.documentId,whereIn:ids.take(10).toList()).snapshots(),builder:(context,profiles){
               if(!profiles.hasData)return const Padding(padding:EdgeInsets.all(10),child:CircularProgressIndicator());
-              return SizedBox(height:112,child:ListView(scrollDirection:Axis.horizontal,children:[for(final person in profiles.data!.docs)SizedBox(width:100,child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PublicProfilePage(profileUid:person.id,viewerUid:widget.uid,viewerName:widget.user))),child:Column(children:[CircleAvatar(radius:30,backgroundImage:((person.data()['avatarUrl']??'').toString().startsWith('https://'))?NetworkImage(person.data()['avatarUrl'].toString()):null,child:const Icon(Icons.person)),const SizedBox(height:5),Text((person.data()['displayName']??'مستخدم').toString(),maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center)]))]));
+              return SizedBox(
+                height: 112,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: profiles.data!.docs.map((person) {
+                    final personData = person.data();
+                    final avatar = (personData['avatarUrl'] ?? '').toString();
+                    return SizedBox(
+                      width: 100,
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => PublicProfilePage(
+                              profileUid: person.id,
+                              viewerUid: widget.uid,
+                              viewerName: widget.user,
+                            ),
+                          ));
+                        },
+                        child: Column(
+                          children: [
+                            CircleAvatar(
+                              radius: 30,
+                              backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null,
+                              child: avatar.startsWith('https://') ? null : const Icon(Icons.person),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              (personData['displayName'] ?? 'مستخدم').toString(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              );
             });
           }),
         ])),
