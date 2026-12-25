@@ -344,7 +344,7 @@ service cloud.firestore {
         && request.resource.data.recipientId.size() > 0
         && request.resource.data.recipientId != request.auth.uid
         && request.resource.data.type in [
-          'mention', 'comment_reaction', 'comment_reply', 'post_comment',
+          'mention', 'post_reaction', 'comment_reaction', 'comment_reply', 'post_comment',
           'friend_request', 'friend_accepted', 'follow', 'message'
         ]
         && request.resource.data.body is string
