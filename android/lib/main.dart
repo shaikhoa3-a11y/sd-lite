@@ -319,12 +319,57 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   Future<void> addPost() async {
     final c = TextEditingController();
     String audience = 'public';
-    final value = await showDialog<Map<String, String>>(context: context, builder: (ctx) => StatefulBuilder(
+    final mentioned = <String, String>{};
+    final value = await showDialog<Map<String, dynamic>>(context: context, builder: (ctx) => StatefulBuilder(
       builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
         title: const Text('إنشاء منشور'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: c, maxLines: 4, decoration: const InputDecoration(hintText: 'بماذا تفكر؟')),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            icon: const Icon(Icons.alternate_email),
+            label: Text(mentioned.isEmpty ? 'الإشارة إلى أصدقاء أو متابعين' : 'الإشارات: ' + mentioned.length.toString()),
+            onPressed: () async {
+              try {
+                final people = await FirebaseFirestore.instance.collection('publicProfiles').get();
+                final eligible = people.docs.where((d) => d.id != widget.uid && d.data()['allowTagging'] != false).toList();
+                final selected = <String>{...mentioned.keys};
+                final picked = await showDialog<Set<String>>(context: ctx, builder: (pickCtx) => StatefulBuilder(
+                  builder: (pickCtx, pickRefresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+                    title: const Text('اختر من تريد الإشارة إليهم'),
+                    content: SizedBox(width: 360, height: 320, child: ListView(children: [
+                      for (final person in eligible)
+                        CheckboxListTile(
+                          value: selected.contains(person.id),
+                          title: Text((person.data()['displayName'] ?? 'مستخدم').toString()),
+                          onChanged: (v) => pickRefresh(() {
+                            if (v == true && selected.length < 10) selected.add(person.id);
+                            if (v != true) selected.remove(person.id);
+                          }),
+                        ),
+                    ])),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(pickCtx), child: const Text('إلغاء')),
+                      FilledButton(onPressed: () => Navigator.pop(pickCtx, selected), child: const Text('تم')),
+                    ],
+                  )),
+                ));
+                if (picked != null) {
+                  mentioned.clear();
+                  for (final person in eligible.where((p) => picked.contains(p.id))) {
+                    mentioned[person.id] = (person.data()['displayName'] ?? 'مستخدم').toString();
+                  }
+                  refresh(() {});
+                }
+              } catch (_) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('تعذر تحميل قائمة الأشخاص.')));
+              }
+            },
+          )),
+          if (mentioned.isNotEmpty) Wrap(spacing: 5, runSpacing: 3, children: [
+            for (final entry in mentioned.entries) Chip(avatar: const Icon(Icons.alternate_email, size: 15), label: Text(entry.value)),
+          ]),
+          const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             value: audience,
             decoration: const InputDecoration(labelText: 'من يمكنه رؤية المنشور؟'),
@@ -339,12 +384,19 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       )),
     ));
     c.dispose();
-    if (value == null || (value['body'] ?? '').isEmpty) return;
+    if (value == null || (value['body'] ?? '').toString().isEmpty) return;
     try {
       await FirebaseFirestore.instance.collection('posts').add({
         'authorId': widget.uid, 'authorName': widget.user, 'body': value['body'],
-        'audience': value['audience'], 'likes': 0, 'createdAt': FieldValue.serverTimestamp(),
+        'audience': value['audience'], 'mentions': mentioned.keys.toList(),
+        'mentionNames': mentioned, 'likes': 0, 'createdAt': FieldValue.serverTimestamp(),
       });
+      for (final recipient in mentioned.keys) {
+        await _createInAppNotification(
+          actorId: widget.uid, actorName: widget.user, recipientId: recipient,
+          type: 'mention', body: 'أشار إليك في منشور.',
+        );
+      }
       if (mounted) setState(() => tab = 0);
     } catch (_) { if (mounted) info('تعذر النشر', 'تحقق من اتصال الإنترنت وإعدادات قاعدة البيانات ثم حاول مجدداً.'); }
   }
@@ -983,6 +1035,11 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           ),
       ]),
       const SizedBox(height: 12), Text(body, style: const TextStyle(fontSize: 15, height: 1.55)),
+      if ((p['mentionNames'] is Map) && (p['mentionNames'] as Map).isNotEmpty)
+        Padding(padding: const EdgeInsets.only(top: 7), child: Wrap(spacing: 5, runSpacing: 3, children: [
+          const Text('مع:', style: TextStyle(color: Colors.black54, fontSize: 12)),
+          for (final name in (p['mentionNames'] as Map).values) Chip(visualDensity: VisualDensity.compact, label: Text(name.toString(), style: const TextStyle(fontSize: 11))),
+        ])),
       const SizedBox(height: 12),
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').snapshots(),
