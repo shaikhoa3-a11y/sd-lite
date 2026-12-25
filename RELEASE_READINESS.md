@@ -177,3 +177,18 @@ This checklist distinguishes code already present from launch blockers that requ
 - Added a Firestore Emulator test covering owner-only audit reads, append-only records, actor binding, and rejection of ordinary-user forged events.
 - The new UI and test are committed to `zuno-final-batch`; Android build #105 and Firestore Rules CI must pass before treating this addition as verified.
 - The screen relies on the existing `adminAudit` rules. It does not publish rules or create the first `admins/{uid}` owner document.
+
+
+## Firebase-to-backend connection batch — 2026-12-25
+
+- Added PostgreSQL `firebase_uid` mapping migration (`005_firebase_identity.sql`) while retaining existing UUID primary keys and relationships.
+- Added Firebase Admin token verification with revoked-token checks and strict project/audience/issuer validation.
+- Added `POST /api/auth/session` to create/link the server-side user record from a verified Firebase identity; protected API middleware now resolves the current role and status from PostgreSQL after verifying the Firebase ID token.
+- Added Flutter API session client and a sign-in hook that synchronizes the backend session only when `ZUNO_API_BASE_URL` is configured. The app's default API URL remains empty until a real HTTPS deployment URL is available.
+- Added Firebase UID mapping to the Supabase SQL bootstrap script and documented hosted PostgreSQL TLS configuration.
+- Replaced the previous Render Blueprint's paid web/database plans with a free-only web API service. No Render Postgres database is declared; the plan is to use a separate Supabase Free PostgreSQL project.
+- Backend CI run #40 (commit `9482fe9`) completed successfully. Android build run #51772079243 was pending at the last check; run #51772012804 remained in progress. Verify the final Android workflow result before treating the client integration as tested.
+- Render Blueprint `exs-dcn4god9fdbs73cr4950` was created, but its initial plan failed with `need_payment_info`; no service or database was provisioned and no paid resource was created.
+- Remaining external prerequisites: create a Supabase Free project and run `backend/database/supabase_setup.sql`; configure the Supabase Session Pooler connection string and Firebase service-account JSON directly in Render's Environment settings; resolve Render's payment-information gate without selecting a paid plan; then deploy and verify `/health` and authenticated `/api/auth/session`.
+- Do not use Render Free Postgres for user data: its current free databases expire after 30 days. Supabase Free currently provides 500 MB Postgres but may pause projects after a week of low activity. Render Free web services sleep after 15 minutes without inbound traffic.
+- This integration currently establishes identity and API authorization. Flutter social features still primarily use Firestore; full migration of feed, posts, comments, reports, media, and admin workflows to the backend remains a separate staged task.
