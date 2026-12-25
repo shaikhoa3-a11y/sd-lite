@@ -1622,7 +1622,14 @@ class _SettingsHomePageState extends State<SettingsHomePage> {
     body: ListView(padding: const EdgeInsets.all(14), children: [
       const Text('الحساب', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
       Card(child: Column(children: [
-        ListTile(leading: const Icon(Icons.person_outline), title: const Text('معلومات الملف الشخصي'), subtitle: const Text('الاسم والصورة والسيرة الذاتية والهوايات'), onTap: () => Navigator.pop(context)),
+        ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: const Text('معلومات الملف الشخصي'),
+          subtitle: const Text('تعديل الاسم والصورة والسيرة الذاتية والهوايات'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => EditProfilePage(uid: widget.uid, initial: widget.initial),
+          )),
+        ),
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.lock_reset), title: const Text('تغيير كلمة المرور'), subtitle: const Text('تأكيد كلمة المرور الحالية ثم تعيين كلمة جديدة'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangePasswordPage()))),
       ])),
@@ -1649,6 +1656,147 @@ class _SettingsHomePageState extends State<SettingsHomePage> {
       Card(child: ListTile(leading: const Icon(Icons.logout, color: Colors.red), title: const Text('تسجيل الخروج'), onTap: () async { await FirebaseAuth.instance.signOut(); if (context.mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomePage()), (route) => false); })),
     ]),
   ));
+}
+
+class EditProfilePage extends StatefulWidget {
+  const EditProfilePage({super.key, required this.uid, required this.initial});
+  final String uid;
+  final Map<String, dynamic> initial;
+  @override
+  State<EditProfilePage> createState() => _EditProfilePageState();
+}
+
+class _EditProfilePageState extends State<EditProfilePage> {
+  late final TextEditingController _name;
+  late final TextEditingController _nickname;
+  late final TextEditingController _bio;
+  late final TextEditingController _avatar;
+  late final TextEditingController _cover;
+  late final TextEditingController _hobbies;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: (widget.initial['displayName'] ?? '').toString());
+    _nickname = TextEditingController(text: (widget.initial['nickname'] ?? '').toString());
+    _bio = TextEditingController(text: (widget.initial['bio'] ?? '').toString());
+    _avatar = TextEditingController(text: (widget.initial['avatarUrl'] ?? '').toString());
+    _cover = TextEditingController(text: (widget.initial['coverUrl'] ?? '').toString());
+    final hobbies = widget.initial['hobbies'];
+    _hobbies = TextEditingController(
+      text: hobbies is List ? hobbies.join(', ') : (hobbies ?? '').toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _nickname.dispose();
+    _bio.dispose();
+    _avatar.dispose();
+    _cover.dispose();
+    _hobbies.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final displayName = _name.text.trim();
+    if (displayName.length < 2 || displayName.length > 80) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اكتب اسماً من حرفين إلى 80 حرفاً.')),
+      );
+      return;
+    }
+    if (_saving) return;
+    setState(() => _saving = true);
+    final hobbies = _hobbies.text.split(',').map((v) => v.trim())
+        .where((v) => v.isNotEmpty).take(20).toList();
+    final profile = <String, dynamic>{
+      'uid': widget.uid,
+      'displayName': displayName,
+      'nickname': _nickname.text.trim(),
+      'bio': _bio.text.trim(),
+      'avatarUrl': _avatar.text.trim(),
+      'coverUrl': _cover.text.trim(),
+      'hobbies': hobbies,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    try {
+      final db = FirebaseFirestore.instance;
+      final batch = db.batch();
+      batch.set(db.collection('users').doc(widget.uid), profile, SetOptions(merge: true));
+      batch.set(db.collection('publicProfiles').doc(widget.uid), profile, SetOptions(merge: true));
+      await batch.commit();
+      try {
+        await FirebaseAuth.instance.currentUser?.updateDisplayName(displayName);
+      } catch (_) {
+        // Firestore profile is saved; Firebase Auth display name can be refreshed later.
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم تحديث الملف الشخصي.')),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر حفظ الملف الشخصي: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _field(String label, TextEditingController controller, {
+    int lines = 1, TextInputType keyboard = TextInputType.text,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: controller,
+      maxLines: lines,
+      keyboardType: keyboard,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+        filled: true,
+        fillColor: Colors.white,
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(title: const Text('تعديل الملف الشخصي')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _field('الاسم الظاهر', _name),
+          _field('الكنية أو اسم المستخدم', _nickname),
+          _field('نبذة عنك', _bio, lines: 4),
+          _field('رابط صورة الملف الشخصي (https)', _avatar, keyboard: TextInputType.url),
+          _field('رابط صورة الغلاف (https)', _cover, keyboard: TextInputType.url),
+          _field('الهوايات (افصل بينها بفواصل)', _hobbies, lines: 2),
+          const Text(
+            'ملاحظة: روابط الصور يجب أن تكون روابط HTTPS عامة. رفع الصور مباشرة من الجهاز يحتاج خدمة وسائط لم تُفعّل بعد.',
+            style: TextStyle(color: Colors.black54, height: 1.5),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.save_outlined),
+            label: const Text('حفظ التعديلات'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class ChangePasswordPage extends StatefulWidget {
