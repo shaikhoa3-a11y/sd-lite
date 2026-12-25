@@ -404,3 +404,32 @@ test('block, report and notification writes reject forged or extra fields', asyn
     type: 'message', body: '', read: false, createdAt: serverTimestamp(),
   }));
 });
+
+test('admin audit history is owner-readable, append-only, and actor-bound', async () => {
+  const ownerDb = dbFor('ownerD');
+  const eventRef = doc(ownerDb, 'adminAudit/ownerEvent');
+  await assertSucceeds(setDoc(eventRef, {
+    actorId: 'ownerD',
+    targetId: 'userB',
+    action: 'user_suspended',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(eventRef));
+  await assertFails(getDoc(doc(dbFor('adminC'), 'adminAudit/ownerEvent')));
+  await assertFails(getDoc(doc(dbFor('userA'), 'adminAudit/ownerEvent')));
+  await assertFails(updateDoc(eventRef, { action: 'admin_removed' }));
+  await assertFails((await import('firebase/firestore')).deleteDoc(eventRef));
+
+  await assertFails(setDoc(doc(dbFor('userA'), 'adminAudit/forgedEvent'), {
+    actorId: 'ownerD',
+    targetId: 'userB',
+    action: 'user_suspended',
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('adminC'), 'adminAudit/wrongActor'), {
+    actorId: 'ownerD',
+    targetId: 'userB',
+    action: 'user_suspended',
+    createdAt: serverTimestamp(),
+  }));
+});
