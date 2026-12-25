@@ -1899,20 +1899,24 @@ class _SearchPageState extends State<SearchPage> {
 Future<void> _showMessageActions(
   BuildContext context,
   DocumentSnapshot<Map<String, dynamic>> message,
-  String currentUid,
-) async {
-  if (message.data()?['senderId'] != currentUid) return;
+  String currentUid, {
+  bool canModerate = false,
+}) async {
+  final isOwnMessage = message.data()?['senderId'] == currentUid;
+  if (!isOwnMessage && !canModerate) return;
   final action = await showModalBottomSheet<String>(
     context: context,
     builder: (ctx) => Directionality(
       textDirection: TextDirection.rtl,
       child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('تعديل الرسالة'), onTap: () => Navigator.pop(ctx, 'edit')),
-        ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: const Text('حذف الرسالة'), onTap: () => Navigator.pop(ctx, 'delete')),
+        if (isOwnMessage)
+          ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('تعديل الرسالة'), onTap: () => Navigator.pop(ctx, 'edit')),
+        ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: Text(isOwnMessage ? 'حذف الرسالة' : 'حذف الرسالة كمشرف'), onTap: () => Navigator.pop(ctx, 'delete')),
       ])),
     ),
   );
   if (action == 'edit') {
+    if (!isOwnMessage) return;
     final controller = TextEditingController(text: (message.data()?['body'] ?? '').toString());
     final updated = await showDialog<String>(
       context: context,
@@ -1970,9 +1974,24 @@ class _GroupChatPageState extends State<GroupChatPage> {
   final controller = TextEditingController();
   bool sending = false;
   late String currentGroupName;
+  bool canModerate = false;
   @override
-  void initState() { super.initState(); currentGroupName = widget.groupName; }
+  void initState() {
+    super.initState();
+    currentGroupName = widget.groupName;
+    _loadGroupPermissions();
+  }
   DocumentReference<Map<String, dynamic>> get ref => FirebaseFirestore.instance.collection('conversations').doc(widget.conversationId);
+
+  Future<void> _loadGroupPermissions() async {
+    try {
+      final snap = await ref.get();
+      final data = snap.data() ?? <String, dynamic>{};
+      final roles = Map<String, dynamic>.from(data['memberRoles'] ?? const <String, dynamic>{});
+      final allowed = data['createdBy'] == widget.myUid || roles[widget.myUid] == 'owner' || roles[widget.myUid] == 'moderator';
+      if (mounted) setState(() => canModerate = allowed);
+    } catch (_) {}
+  }
 
 
   Future<void> _manageGroup() async {
@@ -2101,8 +2120,8 @@ class _GroupChatPageState extends State<GroupChatPage> {
               Align(
                 alignment: d.data()['senderId'] == widget.myUid ? Alignment.centerRight : Alignment.centerLeft,
                 child: GestureDetector(
-                  onLongPress: d.data()['senderId'] == widget.myUid
-                      ? () => _showMessageActions(context, d, widget.myUid) : null,
+                  onLongPress: (d.data()['senderId'] == widget.myUid || canModerate)
+                      ? () => _showMessageActions(context, d, widget.myUid, canModerate: canModerate) : null,
                   child: Container(
                     constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
                     margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(11),
