@@ -18,7 +18,7 @@ class AppConfig {
         uri.userInfo.isEmpty &&
         !uri.hasQuery &&
         !uri.hasFragment &&
-        !value.contains(r'\\s');
+        !RegExp(r'\\s').hasMatch(value);
   }
 
   static bool get hasApiBaseUrl => isValidApiBaseUrl(apiBaseUrl);
