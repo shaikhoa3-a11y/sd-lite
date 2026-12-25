@@ -26,6 +26,17 @@ void main() {
       expect(AppConfig.isValidApiBaseUrl('https://example.com/functions/v1'), isTrue);
     });
 
+    test('backend endpoint rejects backslashes and invalid ports', () {
+      expect(AppConfig.isValidApiBaseUrl('https://example.com\\\\api'), isFalse);
+      expect(AppConfig.isValidApiBaseUrl('https://example.com:99999/api'), isFalse);
+      expect(AppConfig.isValidApiBaseUrl('https://example.com:443/api'), isTrue);
+    });
+
+    test('backend endpoint rejects ASCII control characters', () {
+      expect(AppConfig.isValidApiBaseUrl('https://example.com/api\\u007f'), isFalse);
+      expect(AppConfig.isValidApiBaseUrl('https://example.com/api\\u0085'), isFalse);
+    });
+
     test('backend endpoint uses HTTPS', () {
       expect(Uri.parse(AppConfig.apiBaseUrl).scheme, 'https');
       expect(AppConfig.hasApiBaseUrl, isTrue);
