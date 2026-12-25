@@ -110,3 +110,8 @@ CREATE TABLE IF NOT EXISTS email_verification_delivery_events (
 CREATE INDEX IF NOT EXISTS idx_email_verification_events_created
   ON email_verification_delivery_events(created_at DESC);
 
+
+-- Firebase Authentication identity mapping used by the ZUNO API.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS firebase_uid TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_firebase_uid_unique
+  ON users(firebase_uid) WHERE firebase_uid IS NOT NULL;
