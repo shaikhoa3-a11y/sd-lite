@@ -138,3 +138,11 @@ This checklist distinguishes code already present from launch blockers that requ
 - Added a welcome/entry screen, profile avatar+name shortcut at the far right of the home app bar, central Settings screen, password-change flow with re-authentication, and opt-in Professional Mode with basic creator metrics.
 - Committed on `zuno-final-batch`; CI validation and real-device testing remain pending. The professional dashboard currently reports available post/follower/reaction totals only; it does not provide monetization, reach, or ad analytics.
 - These additions do not change the release decision: ZUNO is not yet approved for public launch.
+
+
+## Verified Android build #103 — 2026-12-25
+- Run #103 (ID `51742917533`) passed on commit `9a03169b6355bd28a6483ce3e5a293ddf74b8207`.
+- Unit/widget tests, Flutter analysis, debug APK generation, release-mode AAB validation, and artifact uploads all succeeded.
+- Artifacts: `zuno-debug-apk` (ID `17832109648`) and `zuno-release-validation-aab` (ID `17832975349`). The validation AAB is not signed for production distribution.
+- Firestore Rules CI #31 and #32 both passed (23 emulator tests reported). The rules and test files have not changed since the #32 tested commit, but the current rules still require owner review/publication in Firebase Console and broader multi-account verification.
+- This build is a successful development/validation build, not a production release. Signed release, account deletion, external media, background push, complete localization, legal/store requirements, and real-device end-to-end QA remain open.
