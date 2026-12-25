@@ -41,11 +41,16 @@ Deno.serve(async (req: Request) => {
   if (!header.startsWith("Bearer ")) return json({ error: "missing_firebase_token" }, 401);
 
   try {
-    const { payload } = await jwtVerify(header.slice(7), jwks, {
-      issuer,
-      audience: projectId,
-      algorithms: ["RS256"],
-    });
+    let payload;
+    try {
+      ({ payload } = await jwtVerify(header.slice(7), jwks, {
+        issuer,
+        audience: projectId,
+        algorithms: ["RS256"],
+      }));
+    } catch {
+      return json({ error: "invalid_firebase_token" }, 401);
+    }
     const uid = typeof payload.sub === "string" ? payload.sub : "";
     const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
     const verified = payload.email_verified === true;
@@ -122,6 +127,6 @@ Deno.serve(async (req: Request) => {
     return json({ user: account });
   } catch (error) {
     console.error("zuno-session failed:", error instanceof Error ? error.message : "unknown_error");
-    return json({ error: "invalid_token_or_session_error" }, 401);
+    return json({ error: "session_unavailable" }, 503);
   }
 });
