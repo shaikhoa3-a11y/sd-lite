@@ -25,6 +25,7 @@ class ZunoApi {
           _uri('/zuno-session'),
           headers: {
             'Authorization': 'Bearer $token',
+            'apikey': AppConfig.supabasePublishableKey,
             'Content-Type': 'application/json',
           },
           body: jsonEncode({
