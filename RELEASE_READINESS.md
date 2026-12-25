@@ -229,3 +229,12 @@ This checklist distinguishes code already present from launch blockers that requ
 - Deploy workflow #9 (run ID `51774669135`) completed successfully on `main` using the tested rules source from `zuno-final-batch` and confirmed Firebase project `sd-lite-911b9`.
 - Verified every deployment job step succeeded: target verification, tested-source checkout, dependency installation, Firestore Emulator authorization tests, Firebase CLI authentication, actual Firestore rules deployment, and temporary-credential cleanup.
 - This supersedes prior checklist statements that the current development-branch rules were awaiting production publication. The rules deployment is confirmed; it does not create the first `admins/{uid}` Super Admin membership document or complete end-to-end app QA.
+
+
+## Owner bootstrap preparation — 2026-12-25
+- Added `OWNER_BOOTSTRAP.md` with the exact safe first-owner procedure for Firebase project `sd-lite-911b9`, including the required verified Firebase Authentication UID, Firestore document fields, and post-bootstrap privilege checks.
+- Commit: `0d4b9a71342bea480a4c69ad822693f6b7daa83d`.
+- This is preparation/documentation only. No `admins/{uid}` owner document was created because no Firebase Authentication UID for the intended owner account is available in the connected project context. The previously shared Firebase service-account email is a service identity, not a human Firebase Authentication UID.
+- The deployed Firestore rules remain protected against client self-promotion. Do not weaken them to bypass the missing owner UID.
+- Account deletion remains unimplemented: no trusted Spark-compatible deletion endpoint with Firebase Auth Admin privileges is deployed. The current Supabase Edge Function is session sync only. Do not expose client-side delete permissions or represent a request record as completed deletion.
+- Signed Play release remains blocked by invalid/unverified signing secrets and the absence of a successful signed-release workflow run. Do not reuse any keystore material that was pasted into chat.
