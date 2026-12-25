@@ -31,6 +31,24 @@ async function main() {
       expiresAt: Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000)),
     }));
 
+    await assertSucceeds(setDoc(doc(bob, 'stories/story-alice/replies/reply-1'), {
+      authorId: 'bob',
+      authorName: 'Bob',
+      body: 'قصة جميلة',
+      createdAt: serverTimestamp(),
+    }));
+
+    await assertSucceeds(setDoc(doc(alice, 'suggestions/suggestion-1'), {
+      userId: 'alice',
+      userName: 'Alice',
+      category: 'اقتراح',
+      title: 'تحسين البحث',
+      body: 'أضيفوا فلاتر للبحث عن المجموعات.',
+      status: 'new',
+      createdAt: serverTimestamp(),
+    }));
+    await assertFails(getDoc(doc(bob, 'suggestions/suggestion-1')));
+
     const conversation = doc(alice, 'conversations/alice_bob');
     const voiceMessage = doc(alice, 'conversations/alice_bob/messages/voice-1');
     const voiceBatch = writeBatch(alice);
@@ -78,7 +96,7 @@ async function main() {
       createdAt: serverTimestamp(),
     }));
 
-    console.log('Firestore rules tests passed: stories, voice/text messages, reactions, and owner protection.');
+    console.log('Firestore rules tests passed: stories and replies, suggestions privacy, voice/text messages, reactions, and owner protection.');
   } finally {
     await env.cleanup();
   }
