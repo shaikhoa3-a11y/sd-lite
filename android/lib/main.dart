@@ -2329,6 +2329,67 @@ class _FriendsPageState extends State<FriendsPage> {
 }
 
 
+class FriendsDirectoryPage extends StatelessWidget {
+  const FriendsDirectoryPage({super.key, required this.uid, required this.viewerUid, required this.viewerName});
+  final String uid, viewerUid, viewerName;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('الأصدقاء')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('friendships').where('members', arrayContains: uid).snapshots(),
+        builder: (context, friendships) {
+          if (friendships.hasError) return const Center(child: Text('تعذر تحميل قائمة الأصدقاء.'));
+          if (!friendships.hasData) return const Center(child: CircularProgressIndicator());
+          final ids = <String>{};
+          for (final friendship in friendships.data!.docs) {
+            for (final member in List<String>.from(friendship.data()['members'] ?? const [])) {
+              if (member != uid) ids.add(member);
+            }
+          }
+          if (ids.isEmpty) return const Center(child: Text('لا توجد صداقات ظاهرة حتى الآن.'));
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
+            builder: (context, profiles) {
+              if (profiles.hasError) return const Center(child: Text('تعذر تحميل بيانات الأصدقاء.'));
+              if (!profiles.hasData) return const Center(child: CircularProgressIndicator());
+              final byId = {for (final profile in profiles.data!.docs) profile.id: profile};
+              final visibleIds = ids.where((id) => byId.containsKey(id)).toList()
+                ..sort((a, b) => (byId[a]!.data()['displayName'] ?? '').toString()
+                    .compareTo((byId[b]!.data()['displayName'] ?? '').toString()));
+              return ListView(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text('الأصدقاء (${visibleIds.length})',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                  for (final id in visibleIds)
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundImage: (byId[id]!.data()['avatarUrl'] ?? '').toString().startsWith('https://')
+                            ? NetworkImage((byId[id]!.data()['avatarUrl']).toString()) : null,
+                        child: (byId[id]!.data()['avatarUrl'] ?? '').toString().startsWith('https://')
+                            ? null : const Icon(Icons.person),
+                      ),
+                      title: Text((byId[id]!.data()['displayName'] ?? 'مستخدم ZUNO').toString()),
+                      onTap: id == viewerUid ? null : () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => PublicProfilePage(profileUid: id, viewerUid: viewerUid, viewerName: viewerName),
+                      )),
+                    ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    ),
+  );
+}
+
 class FollowListsPage extends StatelessWidget {
   const FollowListsPage({super.key,required this.uid});
   final String uid;
@@ -3347,14 +3408,43 @@ class PublicProfilePage extends StatelessWidget {
                     builder: (context, followers) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                       stream: FirebaseFirestore.instance.collection('follows')
                           .where('followerId', isEqualTo: profileUid).snapshots(),
-                      builder: (context, followingCount) => Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _profileMetric('المتابعون', followers.data?.docs.length ?? 0),
-                          _profileMetric('يتابع', followingCount.data?.docs.length ?? 0),
-                        ],
+                      builder: (context, followingCount) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                        stream: FirebaseFirestore.instance.collection('friendships')
+                            .where('members', arrayContains: profileUid).snapshots(),
+                        builder: (context, friends) => Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            InkWell(
+                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: profileUid))),
+                              child: _profileMetric('المتابعون', followers.data?.docs.length ?? 0),
+                            ),
+                            InkWell(
+                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: profileUid))),
+                              child: _profileMetric('يتابع', followingCount.data?.docs.length ?? 0),
+                            ),
+                            InkWell(
+                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FriendsDirectoryPage(
+                                uid: profileUid, viewerUid: viewerUid, viewerName: viewerName,
+                              ))),
+                              child: _profileMetric('الأصدقاء', friends.data?.docs.length ?? 0),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
+                  ),
+                ),
+                Card(
+                  color: Colors.white,
+                  margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+                  child: ListTile(
+                    leading: const Icon(Icons.people_alt_outlined, color: navy),
+                    title: const Text('قائمة الأصدقاء'),
+                    subtitle: const Text('عرض الأشخاص المرتبطين بهذا الحساب'),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FriendsDirectoryPage(
+                      uid: profileUid, viewerUid: viewerUid, viewerName: viewerName,
+                    ))),
                   ),
                 ),
                 const Divider(height: 18),
