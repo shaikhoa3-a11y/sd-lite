@@ -176,6 +176,53 @@ test('group moderators cannot grant or revoke moderator roles', async () => {
   }));
 });
 
+test('conversation creation enforces direct-chat and group schemas', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'conversations/directNew'), {
+    memberIds: ['userA', 'userC'],
+    memberNames: { userA: 'A', userC: 'C' },
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'conversations/directExtra'), {
+    memberIds: ['userA', 'userC'],
+    memberNames: { userA: 'A', userC: 'C' },
+    updatedAt: serverTimestamp(),
+    isAdmin: true,
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'conversations/directTooMany'), {
+    memberIds: ['userA', 'userB', 'userC'],
+    memberNames: { userA: 'A', userB: 'B', userC: 'C' },
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'conversations/groupNew'), {
+    memberIds: ['userA', 'userC'],
+    memberNames: { userA: 'A', userC: 'C' },
+    isGroup: true,
+    groupName: 'مجموعة اختبار',
+    createdBy: 'userA',
+    memberRoles: { userA: 'owner', userC: 'member' },
+    lastMessage: '',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'conversations/groupForgedOwner'), {
+    memberIds: ['userA', 'userC'],
+    memberNames: { userA: 'A', userC: 'C' },
+    isGroup: true,
+    groupName: 'مجموعة مزيفة',
+    createdBy: 'userC',
+    memberRoles: { userA: 'owner', userC: 'member' },
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'conversations/groupMissingRole'), {
+    memberIds: ['userA', 'userC'],
+    memberNames: { userA: 'A', userC: 'C' },
+    isGroup: true,
+    groupName: 'مجموعة ناقصة',
+    createdBy: 'userA',
+    memberRoles: { userA: 'owner' },
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test('friend requests and follows enforce ownership, schema, and document IDs', async () => {
   await assertSucceeds(setDoc(doc(dbFor('userA'), 'friendRequests/userA_userC'), {
     fromUid: 'userA', fromName: 'A', toUid: 'userC', toName: 'C',
