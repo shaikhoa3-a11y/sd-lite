@@ -14,7 +14,7 @@ export function emailVerificationRoutes(
 
   router.post('/auth/email-verification/request', authenticateVerification, async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : '';
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ message: 'أدخل بريداً إلكترونياً صحيحاً.' });
     }
     try {
@@ -39,7 +39,7 @@ export function emailVerificationRoutes(
   router.post('/auth/email-verification/verify', authenticateVerification, async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : '';
     const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
       return res.status(400).json({ message: 'بيانات التحقق غير صحيحة.' });
     }
     try {
