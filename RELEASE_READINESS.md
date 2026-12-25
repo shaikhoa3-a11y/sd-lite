@@ -133,3 +133,8 @@ This checklist distinguishes code already present from launch blockers that requ
 - The remaining release blockers are unchanged: complete multi-account/query matrix, review and manual publication of the exact rules file, secure account/data deletion, external media provider decision, push-notification path, full real-device QA/localization, production signing and AAB, and Play Console/legal setup. No production rules were deployed and no paid Firebase plan was enabled.
 
 - Added a manual signed-AAB GitHub Actions workflow. It requires four owner-managed repository secrets and refuses to build if any are missing; temporary signing files are removed after the build. Setup instructions are in `android/docs/RELEASE_SIGNING.md`. The workflow has not been executed because the signing secrets are not configured.
+
+## Latest requested interface batch (2026-12-25)
+- Added a welcome/entry screen, profile avatar+name shortcut at the far right of the home app bar, central Settings screen, password-change flow with re-authentication, and opt-in Professional Mode with basic creator metrics.
+- Committed on `zuno-final-batch`; CI validation and real-device testing remain pending. The professional dashboard currently reports available post/follower/reaction totals only; it does not provide monetization, reach, or ad analytics.
+- These additions do not change the release decision: ZUNO is not yet approved for public launch.
