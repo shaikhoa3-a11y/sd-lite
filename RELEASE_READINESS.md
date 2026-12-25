@@ -1,5 +1,18 @@
 # ZUNO Release Readiness
 
+## Latest verified batch — 2026-12-25 12:58 Cairo
+
+- Android build #117 (run ID `51773471525`, commit `b0f7eb6cd6b0ecce51f38257c58ad3a60dff86bc`) succeeded: Flutter tests, Dart analysis, debug APK, release-mode validation AAB, and artifact uploads. The APK artifact SHA-256 is `ec14e134d9c204caaad75fa0143bc007c58ccbc469e4865783a7ee1ab20e8d54`; the validation AAB remains unsigned.
+- Supabase Edge Function CI #5 (run ID `51773676898`) succeeded: Deno type-check, deployed function/database health, and rejection of unauthenticated POST requests. The deployed `zuno-session` function is ACTIVE at version 2.
+- Supabase issue checks currently return no security or warning-severity issues; all three check categories report complete. Informational performance findings may remain.
+- The development-branch Firestore rules differ from the last production deployment. A comment-only commit `fbae7d1c841e9333a3d941a6d66bda9844a58da4` triggered emulator authorization workflow #34 (run ID `51774359032`); result must be checked before any deployment. No rules semantics changed in that trigger commit.
+- The production deployment workflow remains manual. After workflow #34 passes, the owner must run the existing deploy workflow from `main`, selecting `zuno-final-batch` as source and confirming `sd-lite-911b9`. Connected GitHub tools cannot dispatch manual workflows.
+- Still blocked: signed production APK/AAB until the owner's four existing signing secrets are valid; first Super Admin UID bootstrap in Firebase Console; real Firebase account end-to-end test; complete account deletion; published privacy policy/Play disclosures; and real-device/multi-account QA.
+- Supabase Edge Function currently provides Firebase-token session synchronization only. Other application features continue to use their existing Firestore paths; do not describe the whole Express backend as migrated.
+- Keep Firebase Spark, Firebase project `sd-lite-911b9`, Supabase project `txximsjxldrnepsfomur`, and Android package `com.shaikho.sd_lite`. No paid services were created.
+
+Last reviewed: 2026-12-25
+
 ## Verified status update — 2026-12-25 (post-build #108)
 
 - Android Build #108 (run ID `51770735378`) completed successfully on commit `6def52d4f9c43f640d1ee7420aab89287bad9b7e`: Flutter unit/widget tests, Dart analysis, debug APK, release-mode validation AAB, and artifact uploads all succeeded. Artifacts are `zuno-debug-apk` and `zuno-release-validation-aab`; the AAB is not signed and is not a Play-ready release.
