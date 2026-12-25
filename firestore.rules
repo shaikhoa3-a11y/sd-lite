@@ -261,7 +261,8 @@ service cloud.firestore {
           && request.auth.uid in request.resource.data.deliveredTo
           && (
             (
-              request.resource.data.type == 'voice'
+              ('type' in request.resource.data)
+              && request.resource.data.type == 'voice'
               && request.resource.data.audioBase64 is string
               && request.resource.data.audioBase64.size() > 0
               && request.resource.data.audioBase64.size() <= 700000
