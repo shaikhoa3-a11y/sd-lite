@@ -245,3 +245,16 @@ This checklist distinguishes code already present from launch blockers that requ
 - It refuses to overwrite an existing ordinary admin membership and uses the existing `FIREBASE_SERVICE_ACCOUNT_JSON` repository secret; it never prints service-account contents or the owner's email.
 - Workflow commit: `80ef7de806d78ea3462f679277802f8949c0bbbd`.
 - This workflow has not been run. GitHub connected actions in this environment cannot dispatch `workflow_dispatch`, and the owner's Firebase Auth UID has not been supplied. Do not claim the owner is provisioned until the workflow succeeds and the owner-only screens are verified.
+
+
+## UI repair batch — 2026-12-25 (latest source)
+- Updated android/lib/main.dart on zuno-final-batch with explicit post-write verification and actionable Firestore error reporting for post publishing.
+- Added a live My posts section to the signed-in user's profile, including an empty-state action to create the first post.
+- Added a public Facebook-style profile view reachable from search results and post author headers. It displays public profile fields, follower/following counts, public posts, follow/unfollow, and messaging.
+- Made profile information editable from Settings using a dedicated page that writes the private user profile and allowlisted public profile together.
+- Improved Super Admin diagnostics: the profile distinguishes Firestore read error, loading, missing admin membership, and detected membership; missing-membership state exposes the current UID for comparison without granting privileges.
+- Professional mode now verifies the saved value by reading it back and surfaces the actual write error.
+- Latest source commit: 5f1262a51a3552d67f62c268eeaedc89af952823. Android CI run #122 (ID 51782262764) is in progress; do not treat these changes as build-verified until tests, analysis, APK/AAB build, and artifacts complete successfully.
+- Earlier UI commits were superseded by run #122 due the workflow's cancel-in-progress policy.
+- These are source-level fixes only. They do not prove the owner UID currently signed into the device matches the bootstrapped UID, nor do they replace real-device multi-account QA.
+- Remaining launch blockers still include secure signed release credentials, trusted account deletion, media upload, verified background push, complete real-device/end-to-end tests, public privacy policy and Google Play disclosures.
