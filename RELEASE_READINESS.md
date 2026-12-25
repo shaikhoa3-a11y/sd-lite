@@ -13,6 +13,8 @@ This checklist distinguishes code already present from launch blockers that requ
 - Do not change the Firebase project or Android package name.
 
 ## Implemented in the current source
+- Expanded profile presentation: cover/avatar image URLs, bio below the display name, selectable hobby chips, and live friend/follower/following counters.
+- Added an in-app privacy settings screen for profile visibility preference, default post audience preference, friend-request preference, and tagging preference. These settings are currently stored as preferences; enforcement for friends-only profile/post visibility and tagging still requires the corresponding query, mention, and Firestore-rule work before those controls can be represented as fully enforced privacy features.
 - Arabic-first social app with text posts, stories, comments/replies, reactions, friend/follow flows, direct/group conversations, blocking/reporting, admin dashboard UI, and Firestore in-app notifications.
 - Developer credit on the app loading screen and login screen.
 - An in-app About page with developer attribution and a preliminary privacy notice.
@@ -22,13 +24,19 @@ This checklist distinguishes code already present from launch blockers that requ
 ### Critical: privacy and Firestore rules
 - The repository source now separates public profile fields into `publicProfiles/{userId}` and restricts `users/{userId}` reads to the account owner. Phone, birthday, and alternate email remain in the private `users` document.
 - People, friends, followers, blocked-user, search, messaging, and group-member lookups were migrated to `publicProfiles`.
-- This rules change is committed to GitHub but is **not deployed to Firebase Console**. The project owner must publish the reviewed `firestore.rules` before installing the new app build; otherwise the new `publicProfiles` reads will be denied.
+- The project owner has confirmed publishing the current rules in Firebase Console. Any later rule changes committed to GitHub must also be reviewed and published before installing the matching build.
 - Existing users are mirrored to `publicProfiles` when they next open the updated app. Users who have not opened it yet may not appear in people/search lists until they sign in and their public profile is created.
 - Verify every query and test with at least two ordinary accounts before public launch.
 - Stories are currently readable by all signed-in users; audience/privacy controls need a product decision and matching rules.
 - Admin membership must be provisioned by the project owner in Firebase Console. Client-side admin self-promotion must remain impossible.
 - Test access rules with at least two normal accounts, one blocked pair, and an admin account before release.
 
+### Newly added profile fields
+- Avatar and cover currently accept direct public HTTPS image URLs. Device-gallery upload is not implemented because Firebase Storage is unavailable on Spark and no external media provider is configured.
+- Hobby selection is now a predefined multi-select list. Friend/follower/following counts are live Firestore query counts.
+- Privacy preferences are saved, but profile visibility, friends-only feed filtering, friend-request restrictions, and mention permissions are not yet fully enforced end-to-end. Do not treat the preference controls as a complete privacy boundary until the rules and every relevant query/action are updated and tested.
+- Group creator management exists, but separate moderator/admin roles and granular moderator permissions remain to be implemented.
+- Friend/follower mention picker and mention notifications remain to be implemented.
 ### Media and notifications
 - Firebase Storage is not available to this project on Spark. Do not enable Blaze to work around it.
 - No external media provider has been connected or security-reviewed. Images/video for posts, stories, messages, avatars, and covers are therefore not launch-ready.
