@@ -18,5 +18,12 @@ void main() {
       final ids = postReactions.map((reaction) => reaction['id']).toList();
       expect(ids.toSet().length, ids.length);
     });
+
+    test('post reaction identifiers are non-empty strings', () {
+      for (final reaction in postReactions) {
+        expect(reaction['id'], isA<String>());
+        expect((reaction['id'] as String).isNotEmpty, isTrue);
+      }
+    });
   });
 }
