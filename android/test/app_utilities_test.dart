@@ -1,9 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sd_lite/main.dart';
+import 'package:sd_lite/config.dart';
 
 void main() {
   group('ZUNO shared app utilities', () {
+    test('backend endpoint never ships the placeholder host', () {
+      expect(AppConfig.apiBaseUrl, isNot(contains('YOUR_API_HOST')));
+    });
     test('rejected friend requests can be sent again', () {
       expect(canRetryFriendRequest('rejected'), isTrue);
     });
