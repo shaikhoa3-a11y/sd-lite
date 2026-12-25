@@ -4,6 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:record/record.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
@@ -2106,6 +2110,10 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final TextEditingController _messageController = TextEditingController();
   bool _sending = false;
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _isRecordingVoice = false;
+  String? _voiceFilePath;
+  DateTime? _recordingStartedAt;
   late final String _conversationId;
   late final DocumentReference<Map<String, dynamic>> _conversationRef;
 
@@ -2182,8 +2190,80 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  Future<void> _startVoiceRecording() async {
+    if (_sending || _isRecordingVoice) return;
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اسمح للتطبيق باستخدام الميكروفون لتسجيل رسالة صوتية.')));
+        return;
+      }
+      final path = '${Directory.systemTemp.path}/sdlite_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 24000, sampleRate: 22050), path: path);
+      if (mounted) setState(() { _voiceFilePath = path; _recordingStartedAt = DateTime.now(); _isRecordingVoice = true; });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر بدء التسجيل. تحقق من إذن الميكروفون.')));
+    }
+  }
+
+  Future<void> _cancelVoiceRecording() async {
+    try {
+      final path = await _recorder.stop();
+      if (path != null) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+    } catch (_) {}
+    if (mounted) setState(() { _isRecordingVoice = false; _voiceFilePath = null; });
+  }
+
+  Future<void> _finishAndSendVoice() async {
+    if (!_isRecordingVoice || _sending) return;
+    setState(() { _isRecordingVoice = false; _sending = true; });
+    String? path;
+    try {
+      path = await _recorder.stop() ?? _voiceFilePath;
+      if (path == null) throw Exception('missing recording');
+      final file = File(path);
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) throw Exception('empty recording');
+      if (bytes.length > 500 * 1024) {
+        throw Exception('voice message too large');
+      }
+      final durationSeconds = DateTime.now().difference(_recordingStartedAt ?? DateTime.now()).inSeconds.clamp(1, 30);
+      final encoded = base64Encode(bytes);
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(_conversationRef, {
+        'memberIds': [widget.myUid, widget.otherUid]..sort(),
+        'memberNames': {widget.myUid: widget.myName, widget.otherUid: widget.otherName},
+        'lastMessage': '🎤 رسالة صوتية',
+        'lastSenderId': widget.myUid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      final messageRef = _conversationRef.collection('messages').doc();
+      batch.set(messageRef, {
+        'senderId': widget.myUid,
+        'senderName': widget.myName,
+        'type': 'voice',
+        'audioBase64': encoded,
+        'durationSeconds': durationSeconds,
+        'body': '',
+        'createdAt': FieldValue.serverTimestamp(),
+        'readBy': [widget.myUid],
+        'deliveredTo': [widget.myUid],
+      });
+      await batch.commit();
+      await _createInAppNotification(actorId: widget.myUid, actorName: widget.myName, recipientId: widget.otherUid, type: 'message', body: 'أرسل إليك رسالة صوتية.');
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال التسجيل. حاول تسجيل رسالة أقصر أو تحقق من اتصالك.')));
+    } finally {
+      if (path != null) { try { final file = File(path); if (await file.exists()) await file.delete(); } catch (_) {} }
+      if (mounted) setState(() { _sending = false; _voiceFilePath = null; });
+    }
+  }
+
   @override
   void dispose() {
+    _recorder.dispose();
     _messageController.dispose();
     super.dispose();
   }
@@ -2250,7 +2330,10 @@ class _ChatPageState extends State<ChatPage> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                            Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 15, height: 1.4)),
+                            if (data['type'] == 'voice')
+                              VoiceMessageBubble(audioBase64: (data['audioBase64'] ?? '').toString(), durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0)
+                            else
+                              Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 15, height: 1.4)),
                             if (data['editedAt'] != null) const Text('تم التعديل', style: TextStyle(fontSize: 10, color: Colors.black45)),
                             if (mine) Padding(
                               padding: const EdgeInsets.only(top: 3),
@@ -2294,9 +2377,16 @@ class _ChatPageState extends State<ChatPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                if (_isRecordingVoice)
+                  IconButton(tooltip: 'إلغاء التسجيل', onPressed: _sending ? null : _cancelVoiceRecording, icon: const Icon(Icons.delete_outline, color: Colors.red)),
                 IconButton(
-                  onPressed: _sending ? null : _sendMessage,
+                  tooltip: _isRecordingVoice ? 'إيقاف وإرسال التسجيل' : 'تسجيل رسالة صوتية',
+                  onPressed: _sending ? null : (_isRecordingVoice ? _finishAndSendVoice : _startVoiceRecording),
+                  icon: Icon(_isRecordingVoice ? Icons.stop_circle : Icons.mic, color: _isRecordingVoice ? Colors.red : navy),
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  onPressed: _sending || _isRecordingVoice ? null : _sendMessage,
                   icon: _sending
                       ? const SizedBox(width: 20, height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2))
@@ -2309,4 +2399,44 @@ class _ChatPageState extends State<ChatPage> {
       ),
     );
   }
+}
+
+class VoiceMessageBubble extends StatefulWidget {
+  const VoiceMessageBubble({super.key, required this.audioBase64, required this.durationSeconds});
+  final String audioBase64;
+  final int durationSeconds;
+  @override
+  State<VoiceMessageBubble> createState() => _VoiceMessageBubbleState();
+}
+
+class _VoiceMessageBubbleState extends State<VoiceMessageBubble> {
+  final AudioPlayer _player = AudioPlayer();
+  bool _playing = false;
+  @override
+  void initState() {
+    super.initState();
+    _player.onPlayerComplete.listen((_) { if (mounted) setState(() => _playing = false); });
+  }
+  Future<void> _toggle() async {
+    try {
+      if (_playing) {
+        await _player.stop();
+        if (mounted) setState(() => _playing = false);
+      } else {
+        await _player.play(BytesSource(base64Decode(widget.audioBase64)));
+        if (mounted) setState(() => _playing = true);
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تشغيل الرسالة الصوتية.')));
+    }
+  }
+  @override
+  void dispose() { _player.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+    IconButton(onPressed: _toggle, icon: Icon(_playing ? Icons.pause_circle_filled : Icons.play_circle_fill, color: navy, size: 34)),
+    const Icon(Icons.graphic_eq, color: navy),
+    const SizedBox(width: 8),
+    Text('${widget.durationSeconds} ث', style: const TextStyle(fontSize: 12)),
+  ]);
 }
