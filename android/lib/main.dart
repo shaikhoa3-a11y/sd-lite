@@ -1135,7 +1135,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget _profileCount(String label, Query<Map<String,dynamic>> query) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:query.snapshots(),builder:(context,s)=>Column(children:[Text('${s.data?.docs.length ?? 0}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:Colors.black54,fontSize:12))]));
-}\n\nclass PrivacySettingsPage extends StatefulWidget {
+}
+
+class PrivacySettingsPage extends StatefulWidget {
   const PrivacySettingsPage({super.key,required this.uid,required this.initial});
   final String uid; final Map<String,dynamic> initial;
   @override State<PrivacySettingsPage> createState()=>_PrivacySettingsPageState();
