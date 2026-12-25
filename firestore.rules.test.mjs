@@ -189,3 +189,29 @@ test('public profile visibility cannot be changed to an unenforced private mode'
     profileVisibility: 'friends',
   }));
 });
+
+test('comment and reply authorship and metadata cannot be forged or rewritten', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'posts/publicPost/comments/commentA'), {
+      authorId: 'userA', authorName: 'A', body: 'original comment', createdAt: Timestamp.now(),
+    });
+  });
+  await assertFails(setDoc(doc(dbFor('userB'), 'posts/publicPost/comments/spoofed'), {
+    authorId: 'userA', authorName: 'A', body: 'forged', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userB'), 'posts/publicPost/comments/extraFields'), {
+    authorId: 'userB', authorName: 'B', body: 'hello', createdAt: Timestamp.now(), moderationStatus: 'hidden',
+  }));
+  await assertFails(updateDoc(doc(dbFor('userA'), 'posts/publicPost/comments/commentA'), {
+    authorId: 'userB',
+  }));
+  await assertSucceeds(setDoc(doc(dbFor('userB'), 'posts/publicPost/comments/commentA/replies/replyB'), {
+    authorId: 'userB', authorName: 'B', body: 'valid reply', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userB'), 'posts/publicPost/comments/commentA/replies/spoofed'), {
+    authorId: 'userA', authorName: 'A', body: 'forged reply', createdAt: Timestamp.now(),
+  }));
+  await assertFails(updateDoc(doc(dbFor('userB'), 'posts/publicPost/comments/commentA/replies/replyB'), {
+    authorId: 'userA',
+  }));
+});
