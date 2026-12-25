@@ -2,8 +2,8 @@
 
 Last verified: 2026-12-25
 Development branch: `zuno-final-batch`
-Verified development build: GitHub Actions run #70 (ID `51695431024`)
-Verified commit: `a523078cddb0b64244dd52d3308c258dc5b6b13e`
+Verified development build: GitHub Actions run #95 (ID `51715322807`)
+Verified commit: `dd6b186284527fb8aaa6fa1b681909819a9f9b46`
 Artifact: `zuno-debug-apk` (debug only; not a production release)
 
 ## Release policy
@@ -88,3 +88,8 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - [ ] Production signing, Play listing, and real-device multi-account QA are not complete.
 
 **Release decision: NOT READY for public launch.**
+
+## Latest security follow-up (2026-12-25)
+- Conversation creation now has a field allowlist and validates direct chats separately from groups. Group creator identity and owner role must match the authenticated creator; direct chats cannot carry group metadata.
+- Emulator tests were added for valid and forged conversation creation cases. Validation is pending the current Firestore Rules CI runs #31 and #32; do not publish these rules until the runs pass and the full query/multi-account matrix is completed.
+- Backend TypeScript compile CI now runs on `zuno-final-batch`; the first branch run passed.
