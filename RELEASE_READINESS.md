@@ -9,8 +9,8 @@ Last reviewed: 2026-12-25
 - Firestore rules prevent users from changing their own moderation fields, prevent admins from suspending any account that has an admin membership, and deny suspended accounts access to application collections while retaining read access to their own status document.
 - The app checks suspension at session restoration and login, and listens for live suspension changes during an active session.
 - Group moderators can manage regular group membership; only the group owner can rename the group or grant/revoke moderator roles. Moderators cannot remove the owner or other moderators through the UI.
-- These new Firestore rules are committed to this branch but are **not published automatically**. They must be reviewed and tested before publication in Firebase Console.
-- The latest Android workflow runs for this batch are still being validated. Do not treat the batch as complete until the newest run succeeds.
+- These Firestore rules are committed to this branch but are **not published automatically**. Use `FIRESTORE_SECURITY_TEST_PLAN.md` to run the multi-role authorization checks before publication in Firebase Console.
+- Android CI build **#94 passed** on 2026-12-25 (Flutter tests, static analysis, debug APK build, and artifact upload). This confirms compilation and the current basic Dart tests only; it does not execute Firestore Rules tests or validate Firebase Console deployment.
 - User management currently loads up to 300 account documents in one view; it is not a full paginated user directory.
 
 ## Latest development batch (branch: `zuno-final-batch`)
@@ -98,3 +98,10 @@ This checklist distinguishes code already present from launch blockers that requ
 - Added admin user suspension/reactivation with audit events. Admin accounts are protected from being suspended through this UI/rules path. Suspended users are denied access to app collections by Firestore rules.
 - Added append-only `adminAudit` rules for admin membership and user status actions. These changes still require multi-account Firestore Rules tests and review.
 - The complete current ruleset is committed to `zuno-final-batch` but is NOT automatically published to Firebase. Review and publish it in Firebase Console only after the full ruleset is tested. Do not treat this as a production-ready moderation system until that verification is complete.
+
+
+## Current CI confirmation
+- Latest workflow run checked: **#94 — success** (commit `959b08723f194c244f082a8e7cd24df048a9c9ef`). It ran Flutter unit/widget tests, Dart analysis, and produced a debug APK artifact.
+- The run does not prove that Firestore rules compile/deploy, that Firebase queries satisfy rules, or that multi-account authorization behaves correctly. Those checks remain release gates.
+- No newer workflow run was present when this checklist was refreshed.
+- The first `admins/{uid}` owner document remains a manual Firebase Console bootstrap. Do not install a matching app build before the exact rules and app version have been reviewed together.
