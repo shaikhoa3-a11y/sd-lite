@@ -44,7 +44,8 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 ## Phase 3 — account lifecycle and user data
 
 - [ ] Implement a verified account/data deletion process covering top-level documents and nested subcollections; do not claim deletion until all owned data paths are covered.
-- [ ] Implement password reset and verify email change/re-authentication flows where supported.
+- [x] Add the Firebase Authentication password-reset email request flow to the login screen. [ ] Verify email delivery, reset link completion, and error states on a real device.
+- [ ] Verify email change/re-authentication flows where supported.
 - [ ] Define data retention and support/contact handling.
 - [ ] Verify private fields (phone, birthday, alternate email) remain in owner-only documents.
 
@@ -73,6 +74,8 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - [ ] Install and smoke-test the signed release build before staged rollout.
 
 ## Current verified status
+
+- [x] Password-reset request UI and Firebase Auth call added on `zuno-final-batch`; delivery and completion remain untested.
 
 - [x] Development branch #70 compiled successfully; Flutter analyze, debug APK build, and artifact upload succeeded.
 - [ ] Rebuild and verify the current post-#71 feed/privacy UI corrections.
