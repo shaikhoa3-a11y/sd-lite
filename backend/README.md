@@ -2,6 +2,34 @@
 
 أساس خادم API مستقل باستخدام Node.js + Express + TypeScript + PostgreSQL.
 
+## تكامل ImageKit (مرحلة المصادقة)
+- المسار `POST /api/media/imagekit/auth` يصدر بيانات توقيع رفع قصيرة العمر (5 دقائق).
+- يشترط إرسال Firebase Authentication ID token في ترويسة `Authorization: Bearer <Firebase-ID-token>`.
+- يتحقق الخادم من التوكن عبر Firebase Admin SDK مع فحص الإلغاء.
+- يحدد مجلداً مقترحاً لكل مستخدم وغرض الرفع، ويطبق حد طلبات.
+- أنواع MIME المسموحة المعلنة: JPEG, PNG, WebP, GIF, MP4, WebM؛ والحد المعلن 20 MiB.
+- هذه نقطة إصدار صلاحية فقط؛ لم يكتمل بعد عميل Flutter للرفع أو التحقق الخادمي من الملف بعد الرفع، ولا ينبغي اعتبارها تكاملاً إنتاجياً كاملاً.
+
+### إعداد أسرار الخادم
+اضبط المتغيرات التالية في بيئة استضافة الخادم فقط:
+- `FIREBASE_PROJECT_ID=sd-lite-911b9`
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: محتوى JSON لحساب خدمة Firebase Admin.
+- `IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/zunoapp2026`
+- `IMAGEKIT_PUBLIC_KEY`
+- `IMAGEKIT_PRIVATE_KEY`
+
+لا تضع ملف حساب الخدمة أو المفتاح الخاص في المستودع أو تطبيق Android أو المحادثة. لا تستخدم مفتاح ImageKit الخاص في أي تطبيق عميل.
+
+## تشغيل محلي
+1. Node.js 20+ وDocker مطلوبان.
+2. انسخ `.env.example` إلى `.env` واضبط الأسرار محلياً.
+3. `docker compose up -d`
+4. `npm install`
+5. `npm run migrate`
+6. `npm run dev`
+
+اختبر `GET /health`.
+
 ## ما الموجود
 - تسجيل مستخدم وتشفير كلمة المرور باستخدام bcrypt.
 - تسجيل دخول يصدر Access Token قصير العمر (20 دقيقة).
@@ -11,42 +39,16 @@
 - نقاط إدارة لإحصاءات المنصة والمستخدمين والبلاغات وإعدادات التحقق وسجل التدقيق.
 - RBAC مبدئي على الخادم، Helmet، CORS محدد، وحدود طلبات.
 
-## تشغيل محلي
-1. Node.js 20+ وDocker مطلوبان.
-2. انسخ `.env.example` إلى `.env` وعدّل الأسرار وكلمة مرور قاعدة البيانات.
-3. `docker compose up -d`
-4. `npm install`
-5. `npm run migrate`
-6. `npm run dev`
-
-اختبر `GET /health`.
-
 ## تنبيه بالغ الأهمية
-هذه **قاعدة تطوير أولية وليست خدمة جاهزة للنشر العام**. تسجيل المستخدم ينشئ الحساب بحالة `pending` ولا يرسل رمزاً بعد. تسجيل الدخول يرفض الحساب غير المفعّل. يجب دمج خدمة البريد v1.1 مع تدفق التسجيل والتحقق بشكل صحيح قبل فتح التسجيل العام. لا يوجد حالياً رفع صور/فيديو، تخزين وسائط، رسائل خاصة، قصص، بث مباشر، إشعارات دفع، أو تطبيق Android متصل بهذا الخادم.
+هذه قاعدة تطوير أولية وليست خدمة جاهزة للنشر العام. لا يوجد حالياً عميل Flutter لرفع الوسائط ولا تحقق خادمي بعد الرفع. تسجيل المستخدم ينشئ الحساب بحالة pending. لا تفتح التسجيل العام قبل استكمال التحقق والاختبارات.
 
 ## إنشاء أول مالك
-لا توجد نقطة عامة لإنشاء مالك. أنشئه عبر إجراء تشغيل آمن بعد مراجعة البيئة، ثم عيّن `role='owner'` و`status='active'` و`email_verified_at=now()` لحساب موثوق. لا تترك بيانات اعتماد افتراضية ولا تنشئ endpoint عام لترقية الدور.
-
-## نقاط API الأساسية
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- `GET /api/social/feed`
-- `POST /api/social/posts`
-- `POST /api/social/reports`
-- `GET /api/admin/overview`
-- `GET /api/admin/users?query=`
-- `PATCH /api/admin/users/:id/status`
-- `GET /api/admin/reports?status=open`
-- `POST /api/admin/reports/:id/review`
-- `GET/PATCH /api/admin/settings/email-verification`
-- `GET /api/admin/audit-logs`
-
-كل المسارات الإدارية تتطلب Access Token ودور admin أو owner.
+لا توجد نقطة عامة لإنشاء مالك. أنشئه عبر إجراء تشغيل آمن بعد مراجعة البيئة، ثم عيّن role='owner' وstatus='active' وemail_verified_at=now() لحساب موثوق.
 
 ## نواقص ما قبل الإنتاج
-- دمج خدمة تحقق البريد v1.1 مع إرسال/إعادة إرسال/تأكيد الرمز، وربطها بقاعدة البيانات بمعاملة ذرية واختبارات.
-- MFA للمالك، تدوير refresh tokens، جلسات آمنة، وإبطال الجلسات عند الإيقاف.
+- إكمال عميل Flutter لرفع الوسائط، والتحقق من الملفات والملكية بعد الرفع، وإزالة الملفات اليتيمة.
+- اختبار تكامل Firebase Admin على بيئة نشر حقيقية.
+- MFA للمالك، تدوير refresh tokens، جلسات آمنة، ومراجعة أمنية مستقلة.
 - اختبارات آلية، migrations versioned، مراقبة وتنبيهات، نسخ احتياطي واستعادة.
 - حماية من إساءة الاستخدام، moderation policy، مراجعة خصوصية وقانونية.
-- اختبارات أمنية مستقلة. لا تضع JWT_SECRET أو DATABASE_URL أو SMTP secrets في تطبيق Android أو لوحة الويب.
+- لا تضع JWT_SECRET أو DATABASE_URL أو SMTP secrets أو مفاتيح ImageKit في تطبيق Android أو لوحة الويب.
