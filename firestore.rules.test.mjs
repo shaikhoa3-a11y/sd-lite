@@ -229,7 +229,13 @@ test('message recipients can append only their own read and delivery receipt', a
     readBy: ['userA', 'userC'],
     deliveredTo: ['userA', 'userC'],
   }));
-  await assertFails(updateDoc(doc(dbFor('userC'), 'conversations/directOpen/messages/messageA'), {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'conversations/directOpen/messages/messageB'), {
+      senderId: 'userA', senderName: 'A', body: 'second message',
+      readBy: ['userA'], deliveredTo: ['userA'],
+    });
+  });
+  await assertFails(updateDoc(doc(dbFor('userC'), 'conversations/directOpen/messages/messageB'), {
     readBy: ['userA', 'userB', 'userC'],
     deliveredTo: ['userA', 'userB', 'userC'],
   }));
@@ -258,7 +264,7 @@ test('block, report and notification writes reject forged or extra fields', asyn
     type: 'message', body: 'fake', read: false, createdAt: Timestamp.now(),
   }));
   await assertSucceeds(setDoc(doc(dbFor('userA'), 'notifications/notifValid'), {
-    actorId: 'userA', actorName: 'A', recipientId: 'userC',
+    actorId: 'userA', actorName: 'A', recipientId: 'userD',
     type: 'message', body: 'hello', read: false, createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(dbFor('userA'), 'notifications/notifBlocked'), {
