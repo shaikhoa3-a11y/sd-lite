@@ -47,6 +47,8 @@ Actions secrets.
    verifies the AAB/APK signatures, and uploads `zuno-release-aab` and
    `zuno-release-apk`.
 
+Before Gradle starts, the workflow validates the Base64 encoding, decodes the keystore in the temporary runner, and checks the configured store password and alias with `keytool`. If this preflight fails, update the repository secrets locally in GitHub; never share the keystore or passwords in chat.
+
 ## Safety and release notes
 
 - These secrets are never written into the repository. The workflow creates
