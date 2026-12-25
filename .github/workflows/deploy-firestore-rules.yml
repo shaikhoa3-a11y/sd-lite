@@ -1,6 +1,13 @@
 name: Deploy ZUNO Firestore Rules
 
 on:
+  push:
+    branches:
+      - zuno-final-batch
+    paths:
+      - 'firestore.rules'
+      - 'firestore.rules.test.mjs'
+      - '.github/workflows/deploy-firestore-rules.yml'
   workflow_dispatch:
     inputs:
       source_ref:
@@ -23,8 +30,8 @@ jobs:
       - name: Verify deployment target
         shell: bash
         env:
-          CONFIRM_PROJECT: ${{ inputs.confirm_project }}
-          SOURCE_REF: ${{ inputs.source_ref }}
+          CONFIRM_PROJECT: ${{ inputs.confirm_project || 'sd-lite-911b9' }}
+          SOURCE_REF: ${{ inputs.source_ref || github.sha }}
         run: |
           set -euo pipefail
           if [ "$CONFIRM_PROJECT" != "sd-lite-911b9" ]; then
