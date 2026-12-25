@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { pool } from "./pool.js";
 
-const migrations = ["001_init.sql", "004_email_verification.sql"];
+const migrations = ["001_init.sql", "004_email_verification.sql", "005_firebase_identity.sql"];
 
 try {
   for (const file of migrations) {
