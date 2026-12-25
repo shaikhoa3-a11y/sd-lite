@@ -749,6 +749,19 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           'label': reaction['label'],
           'createdAt': FieldValue.serverTimestamp(),
         });
+        final comment = await FirebaseFirestore.instance
+            .collection('posts').doc(postId)
+            .collection('comments').doc(commentId).get();
+        final authorId = (comment.data()?['authorId'] ?? '').toString();
+        if (authorId.isNotEmpty && authorId != widget.uid) {
+          await _createInAppNotification(
+            actorId: widget.uid,
+            actorName: widget.user,
+            recipientId: authorId,
+            type: 'comment_reaction',
+            body: 'تفاعل مع تعليقك.',
+          );
+        }
       }
     } catch (_) {
       if (mounted) info('تعذر حفظ التفاعل', 'تحقق من نشر قواعد Firestore الجديدة ثم حاول مرة أخرى.');
@@ -765,10 +778,30 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     c.dispose();
     if (body == null || body.isEmpty) return;
     try {
-      await FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').doc(commentId).collection('replies').add({
-        'authorId': widget.uid, 'authorName': widget.user, 'body': body, 'createdAt': FieldValue.serverTimestamp(),
+      final commentRef = FirebaseFirestore.instance.collection('posts')
+          .doc(postId).collection('comments').doc(commentId);
+      final comment = await commentRef.get();
+      await commentRef.collection('replies').add({
+        'authorId': widget.uid, 'authorName': widget.user, 'body': body,
+        'createdAt': FieldValue.serverTimestamp(),
       });
-      await _notifyPostOwner(postId, 'post_comment', 'رد على تعليق في منشورك.');
+      final commentAuthor = (comment.data()?['authorId'] ?? '').toString();
+      if (commentAuthor.isNotEmpty && commentAuthor != widget.uid) {
+        await _createInAppNotification(
+          actorId: widget.uid, actorName: widget.user,
+          recipientId: commentAuthor, type: 'comment_reply',
+          body: 'رد على تعليقك.',
+        );
+      }
+      final post = await FirebaseFirestore.instance.collection('posts').doc(postId).get();
+      final postAuthor = (post.data()?['authorId'] ?? '').toString();
+      if (postAuthor.isNotEmpty && postAuthor != widget.uid && postAuthor != commentAuthor) {
+        await _createInAppNotification(
+          actorId: widget.uid, actorName: widget.user,
+          recipientId: postAuthor, type: 'post_comment',
+          body: 'أضاف رداً في منشورك.',
+        );
+      }
     } catch (_) { if (mounted) info('تعذر إرسال الرد', 'تحقق من قواعد Firestore ثم حاول مجدداً.'); }
   }
 
@@ -1481,7 +1514,11 @@ class NotificationsPage extends StatelessWidget {
                               ? Icons.person_add_alt_1
                               : type == 'message'
                                   ? Icons.chat_bubble_outline
-                                  : Icons.notifications_none;
+                                  : type == 'post_reaction' || type == 'comment_reaction'
+                                      ? Icons.favorite_border
+                                      : type == 'post_comment' || type == 'comment_reply'
+                                          ? Icons.mode_comment_outlined
+                                          : Icons.notifications_none;
                       return ListTile(
                         tileColor: read ? null : Colors.white,
                         leading: CircleAvatar(
