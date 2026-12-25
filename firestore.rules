@@ -205,9 +205,12 @@ service cloud.firestore {
     match /blocks/{blockId} {
       allow read: if signedIn() && (resource.data.blockerId == request.auth.uid || resource.data.blockedId == request.auth.uid);
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['blockerId', 'blockedId', 'createdAt'])
         && request.resource.data.blockerId == request.auth.uid
         && request.resource.data.blockedId is string
+        && request.resource.data.blockedId.size() > 0
         && request.resource.data.blockedId != request.auth.uid
+        && request.resource.data.createdAt == request.time
         && blockId == request.auth.uid + '_' + request.resource.data.blockedId;
       allow update: if false;
       allow delete: if signedIn() && resource.data.blockerId == request.auth.uid;
@@ -247,13 +250,17 @@ service cloud.firestore {
 
     match /reports/{reportId} {
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['reporterId', 'targetType', 'targetId', 'targetOwnerId', 'reason', 'status', 'createdAt'])
         && request.resource.data.reporterId == request.auth.uid
         && request.resource.data.targetType in ['user', 'post']
         && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
         && request.resource.data.reason is string
         && request.resource.data.reason.size() > 0
         && request.resource.data.reason.size() <= 500
-        && request.resource.data.status == 'open';
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && (!('targetOwnerId' in request.resource.data) || request.resource.data.targetOwnerId is string);
       allow read: if isAdmin();
       allow update: if isAdmin()
         && request.resource.data.status in ['reviewed', 'dismissed', 'action_taken']
@@ -284,12 +291,22 @@ service cloud.firestore {
     match /notifications/{notificationId} {
       allow read: if signedIn() && resource.data.recipientId == request.auth.uid;
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['actorId', 'actorName', 'recipientId', 'type', 'body', 'read', 'createdAt'])
         && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.actorName is string
         && request.resource.data.recipientId is string
         && request.resource.data.recipientId != request.auth.uid
+        && request.resource.data.type is string
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 500
         && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/blocks/$(request.auth.uid + '_' + request.resource.data.recipientId))
+        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.recipientId + '_' + request.auth.uid))
         && (request.resource.data.type != 'mention'
-          || (!('allowTagging' in get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId)).data) || get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId)).data.allowTagging == true));
+          || (!exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId))
+            || !('allowTagging' in get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId)).data)
+            || get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId)).data.allowTagging == true));
       allow update: if signedIn()
         && resource.data.recipientId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
