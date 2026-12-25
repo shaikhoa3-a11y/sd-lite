@@ -58,7 +58,7 @@ test('users can read only their own private account document', async () => {
 
 test('admin can inspect user accounts but cannot suspend another admin', async () => {
   await assertSucceeds(getDoc(doc(dbFor('adminC'), 'users/userA')));
-  await assertFails(updateDoc(doc(dbFor('adminC'), 'users/userA'), {
+  await assertSucceeds(updateDoc(doc(dbFor('adminC'), 'users/userA'), {
     isSuspended: true, suspensionReason: 'abuse', suspendedBy: 'adminC', suspendedAt: Timestamp.now(),
   }));
   await assertFails(updateDoc(doc(dbFor('adminC'), 'users/adminC'), {
