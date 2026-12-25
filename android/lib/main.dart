@@ -435,22 +435,41 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final pages = [feed(), FriendsPage(uid: widget.uid, userName: widget.user), _messagesPage(), NotificationsPage(uid: widget.uid), profile()];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      appBar: AppBar(elevation: 0, titleSpacing: 16, title: const Text('ZUNO', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+      appBar: AppBar(
+        elevation: 0,
+        titleSpacing: 12,
+        leadingWidth: 54,
+        leading: IconButton(
+          tooltip: 'حسابي',
+          onPressed: () => setState(() => tab = 4),
+          icon: const CircleAvatar(
+            radius: 18,
+            backgroundColor: navy,
+            child: Icon(Icons.person, color: Colors.white, size: 21),
+          ),
+        ),
+        title: const Text('SD Lite', style: TextStyle(color: navy, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
           _roundAction(Icons.search, _openSearch),
           _roundAction(Icons.chat_bubble_outline, () => setState(() => tab = 2)),
           const SizedBox(width: 8),
-        ]),
+        ],
+      ),
       body: IndexedStack(index: tab, children: pages),
-      bottomNavigationBar: NavigationBar(height: 66, backgroundColor: Colors.white, indicatorColor: navy.withOpacity(.10), selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() => tab = v),
+      bottomNavigationBar: NavigationBar(
+        height: 66,
+        backgroundColor: Colors.white,
+        indicatorColor: navy.withOpacity(.10),
+        selectedIndex: 4 - tab,
+        onDestinationSelected: (v) => setState(() => tab = 4 - v),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: navy), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people, color: navy), label: 'الأصدقاء'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat, color: navy), label: 'الرسائل'),
-          NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications, color: navy), label: 'الإشعارات'),
           NavigationDestination(icon: Icon(Icons.account_circle_outlined), selectedIcon: Icon(Icons.account_circle, color: navy), label: 'حسابي'),
-        ]),
+          NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications, color: navy), label: 'الإشعارات'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat, color: navy), label: 'الرسائل'),
+          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people, color: navy), label: 'الأصدقاء'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: navy), label: 'الرئيسية'),
+        ],
+      ),
     ));
   }
   Widget _roundAction(IconData icon, VoidCallback action) => Padding(padding: const EdgeInsetsDirectional.only(start: 3), child: IconButton(style: IconButton.styleFrom(backgroundColor: pageBg), onPressed: action, icon: Icon(icon, size: 22)));
@@ -506,7 +525,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   }
 
   Widget _messagesPage() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
+    stream: FirebaseFirestore.instance.collection('publicProfiles').limit(50).snapshots(),
     builder: (context, snapshot) {
       if (snapshot.hasError) return const Center(child: Text('تعذر تحميل قائمة المستخدمين.'));
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -574,7 +593,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget feed() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').snapshots(),
+    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').orderBy('createdAt', descending: true).limit(40).snapshots(),
     builder: (context, snapshot) {
       final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(snapshot.data?.docs ?? const []);
       docs.sort((a, b) {
@@ -617,8 +636,15 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     },
   );
   Widget _storiesStrip() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('stories').where('expiresAt', isGreaterThan: Timestamp.now()).orderBy('expiresAt').snapshots(),
+    stream: FirebaseFirestore.instance.collection('stories').where('expiresAt', isGreaterThan: Timestamp.now()).orderBy('expiresAt').limit(30).snapshots(),
     builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return SizedBox(height: 112, child: Center(child: TextButton.icon(
+          onPressed: () => _addStory(),
+          icon: const Icon(Icons.add_circle_outline),
+          label: const Text('تعذر تحميل القصص — أضف قصتك'),
+        )));
+      }
       final docs = snapshot.data?.docs ?? [];
       return SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
         InkWell(onTap: _addStory, child: _story('قصتك', true)),
@@ -984,6 +1010,81 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     controller.dispose();
   }
 
+  Future<void> _showPostInteractions(String postId) async {
+    try {
+      final postRef = FirebaseFirestore.instance.collection('posts').doc(postId);
+      final likesSnap = await postRef.collection('likes').get();
+      final reactionsSnap = await postRef.collection('reactions').get();
+      final people = <String, Map<String, dynamic>>{};
+      for (final d in likesSnap.docs) {
+        people[d.id] = {'type': 'like', 'emoji': '👍'};
+      }
+      for (final d in reactionsSnap.docs) {
+        final type = (d.data()['type'] ?? '').toString();
+        final reaction = postReactions.firstWhere(
+          (r) => r['id'] == type,
+          orElse: () => postReactions.first,
+        );
+        people[d.id] = {'type': type, 'emoji': reaction['emoji']};
+      }
+      final profiles = await Future.wait(
+        people.keys.map((id) => FirebaseFirestore.instance.collection('publicProfiles').doc(id).get()),
+      );
+      final entries = <Map<String, String>>[];
+      for (var i = 0; i < profiles.length; i++) {
+        final data = profiles[i].data() ?? <String, dynamic>{};
+        entries.add({
+          'name': (data['displayName'] ?? 'مستخدم').toString(),
+          'avatar': (data['avatarUrl'] ?? '').toString(),
+          'emoji': (people[profiles[i].id]?['emoji'] ?? '👍').toString(),
+        });
+      }
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * .62,
+              child: Column(children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('الأشخاص الذين تفاعلوا', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: entries.isEmpty
+                      ? const Center(child: Text('لا توجد تفاعلات حتى الآن.'))
+                      : ListView.builder(
+                          itemCount: entries.length,
+                          itemBuilder: (_, i) {
+                            final item = entries[i];
+                            final avatar = item['avatar'] ?? '';
+                            return ListTile(
+                              leading: CircleAvatar(
+                                backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null,
+                                child: avatar.startsWith('https://') ? null : Text((item['name'] ?? 'م').characters.first),
+                              ),
+                              title: Text(item['name'] ?? 'مستخدم'),
+                              trailing: Text(item['emoji'] ?? '👍', style: const TextStyle(fontSize: 22)),
+                            );
+                          },
+                        ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    } on FirebaseException catch (e) {
+      if (mounted) info('تعذر عرض المتفاعلين', 'رمز الخطأ: ${e.code}');
+    } catch (_) {
+      if (mounted) info('تعذر عرض المتفاعلين', 'تحقق من الاتصال ثم حاول مرة أخرى.');
+    }
+  }
+
   Widget _postCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final p = doc.data();
     final postId = doc.id;
@@ -1033,17 +1134,31 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         builder: (context, commentsSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('shares').snapshots(),
           builder: (context, sharesSnap) => Row(children: [
-            const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5),
-            Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
-            if (reactionDocs.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Flexible(child: Wrap(spacing: 4, children: [
-                for (final reaction in postReactions)
-                  if (reactionDocs.where((d) => d.data()['type'] == reaction['id']).isNotEmpty)
-                    Text("${reaction['emoji']} ${reactionDocs.where((d) => d.data()['type'] == reaction['id']).length}", style: const TextStyle(fontSize: 11)),
-              ])),
-            ],
-            const Spacer(),
+            Expanded(
+              child: InkWell(
+                onTap: () => _showPostInteractions(postId),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)),
+                    const SizedBox(width: 5),
+                    Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                    if (reactionDocs.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Flexible(child: Wrap(spacing: 4, children: [
+                        for (final reaction in postReactions)
+                          if (reactionDocs.where((d) => d.data()['type'] == reaction['id']).isNotEmpty)
+                            Text("${reaction['emoji']} ${reactionDocs.where((d) => d.data()['type'] == reaction['id']).length}", style: const TextStyle(fontSize: 11)),
+                      ])),
+                    ],
+                    const SizedBox(width: 4),
+                    const Text('عرض المتفاعلين', style: TextStyle(color: Colors.black45, fontSize: 10)),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             Text('${commentsSnap.data?.docs.length ?? 0} تعليق', style: const TextStyle(color: Colors.black54, fontSize: 12)),
             const SizedBox(width: 12),
             Text('${sharesSnap.data?.docs.length ?? 0} مشاركة', style: const TextStyle(color: Colors.black54, fontSize: 12)),
