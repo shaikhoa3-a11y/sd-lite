@@ -9,7 +9,7 @@ Last reviewed: 2026-12-25
 - Disabled profile-friends, friends-only post, and friends-of-friends request options in the UI until their authorization/query enforcement is implemented; unsupported choices now fall back to the safe public/everyone defaults.
 - Added owner/member role metadata and owner-managed moderator assignment for group conversations.
 - Updated Firestore rules to permit owner-managed role metadata changes and to reject mention notifications when the recipient has explicitly disabled tagging.
-- CI build **#76 passed** on 2026-12-25 (Flutter analysis, debug APK build, and artifact upload all succeeded). The artifact is `zuno-debug-apk`; it is a debug build, not a signed production release.
+- CI build **#80 passed** on 2026-12-25 (unit/widget tests, Flutter analysis, debug APK build, and artifact upload all succeeded). The artifact is `zuno-debug-apk` (82,296,367 bytes; SHA-256 `10f9448efc1401530dd5201b7b826fbca1f66c1e36031a4b37d0e8978480662e`); it is a debug build, not a signed production release.
 - These changes remain on `zuno-final-batch` and are not yet merged into `main`. The latest Firestore rules on this branch have not been confirmed as published in Firebase Console. Do not treat the branch as launch-ready until the rules are reviewed/published by the project owner and multi-account security tests pass.
 
 This checklist distinguishes code already present from launch blockers that require external setup or real-device verification. A successful debug build is not a production release.
@@ -58,7 +58,7 @@ This checklist distinguishes code already present from launch blockers that requ
 - The current interface is Arabic-first; complete English translations and RTL/LTR verification are still required before claiming bilingual support.
 - Presence is lifecycle-based and is not a guaranteed real-time heartbeat.
 - Delivery/read indicators are Firestore state indicators and need multi-device/offline testing.
-- Add and run automated tests; the current CI workflow runs static analysis and builds a debug APK, but does not provide a full functional/security test suite.
+- CI now runs the repository's unit/widget tests, static analysis, and a debug APK build. The current tests cover basic relative-time formatting and reaction-ID invariants only; they do not provide a full functional/security test suite.
 - Test registration, email verification, password reset, feed privacy, edits/deletes, comments/replies/reactions, friend requests, blocks, group membership, messages, notifications, reports, and admin actions on real devices.
 
 ### Legal and store release
