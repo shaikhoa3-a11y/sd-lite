@@ -80,3 +80,10 @@ This checklist distinguishes code already present from launch blockers that requ
 
 ## Current release decision
 **Not ready for public launch yet.** The developer attribution has been added in-app, but the privacy exposure, media/push configuration, localization, legal requirements, production signing, and end-to-end tests remain open. Keep Firebase on Spark and do not represent a debug APK as a production release.
+
+## Super Admin security foundation (new)
+- Added a protected `super_admin` role check in Firestore rules. The first owner account must still be bootstrapped manually by the project owner in Firebase Console.
+- Existing admin memberships remain recognized for compatibility, while only a super admin can list/manage admin membership documents.
+- Client-side self-promotion is denied; super-admin documents cannot be demoted or deleted through client rules.
+- Added append-only `adminAudit` rules for recording admin membership changes. The management UI and end-to-end rules tests are not yet complete.
+- These rules are committed to `zuno-final-batch` but are NOT automatically published to Firebase. Review and publish them in Firebase Console only after the full ruleset is tested. Do not treat this foundation as a completed Super Admin system.
