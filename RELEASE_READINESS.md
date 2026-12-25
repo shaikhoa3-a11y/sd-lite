@@ -205,3 +205,6 @@ This checklist distinguishes code already present from launch blockers that requ
 - Render direct service creation returned HTTP 402 requiring payment information; no Render service was created and no paid resource was provisioned.
 - The Edge Function currently provides Firebase session synchronization only. Feed, posts, comments, reports, media, and admin backend endpoints remain in the existing Express code and are not yet migrated to Edge Functions. Flutter's existing social functionality remains Firestore-based.
 - Latest Android and backend CI runs must be checked after these commits. Signed release remains blocked until valid keystore secrets are configured; do not treat unsigned validation AAB as Play-ready.
+
+
+- Latest Edge Function CI smoke test (run `51773676898`) passed: Deno type-check succeeded; live GET health returned `{"ok":true,"database":"reachable"}`; POST without a Firebase token returned HTTP 401 with `missing_firebase_token`. This verifies deployed function reachability, server-side database credentials, and rejection of unauthenticated requests; a real Firebase-user token flow still requires an authenticated app test.
