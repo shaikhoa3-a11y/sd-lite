@@ -4,6 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
+import 'config.dart';
+import 'services/zuno_api.dart';
 import 'package:flutter/services.dart';
 import 'admin_management_page.dart';
 import 'admin_users_page.dart';
@@ -228,6 +230,18 @@ class _LoginPageState extends State<LoginPage> {
               ? 'تم إيقاف هذا الحساب من إدارة ZUNO. تواصل مع الدعم للمراجعة.'
               : 'تم إيقاف هذا الحساب. السبب: $reason');
           return;
+        }
+        // When the HTTPS backend URL is configured, establish the matching
+        // server-side account before entering the app. Firebase remains the
+        // source of authentication credentials.
+        if (AppConfig.hasApiBaseUrl) {
+          try {
+            await ZunoApi.syncFirebaseSession();
+          } catch (_) {
+            if (mounted) setState(() => message =
+                'تعذر الاتصال بخادم ZUNO. تحقق من اتصال الإنترنت وحاول لاحقاً.');
+            return;
+          }
         }
         if (mounted) {
           Navigator.pushReplacement(context, MaterialPageRoute(
