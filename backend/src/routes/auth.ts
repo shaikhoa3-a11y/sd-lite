@@ -5,8 +5,25 @@ import jwt from "jsonwebtoken";
 import {pool} from "../db/pool.js";
 import {config} from "../config.js";
 import {authenticate} from "../middleware/auth.js";
+import {verifyFirebaseIdToken} from "../firebase/admin.js";
+import {ensureBackendUser} from "../firebase/identity.js";
 
 export const authRouter=Router();
+
+/** Establishes the matching backend profile for the currently authenticated Firebase user. */
+authRouter.post("/session",async(req,res,next)=>{
+  const authorization=req.header("authorization") || "";
+  if(!authorization.startsWith("Bearer ")){res.status(401).json({error:"missing_firebase_token"});return;}
+  try {
+    const decoded=await verifyFirebaseIdToken(authorization.slice(7));
+    const account=await ensureBackendUser(decoded);
+    if(account.status!=="active"){res.status(403).json({error:"account_not_active"});return;}
+    res.setHeader("Cache-Control","no-store");
+    res.json({user:{id:account.id,email:account.email,role:account.role,status:account.status}});
+  } catch(error) {
+    next(error);
+  }
+});
 
 authRouter.post("/register",async(req,res,next)=>{
   try {
