@@ -36,7 +36,7 @@ This checklist distinguishes code already present from launch blockers that requ
 - The project owner has confirmed publishing the current rules in Firebase Console. Any later rule changes committed to GitHub must also be reviewed and published before installing the matching build.
 - Existing users are mirrored to `publicProfiles` when they next open the updated app. Users who have not opened it yet may not appear in people/search lists until they sign in and their public profile is created.
 - Verify every query and test with at least two ordinary accounts before public launch.
-- Stories are currently readable by all signed-in users; audience/privacy controls need a product decision and matching rules.
+- Stories remain visible to signed-in users while active, but Firestore now rejects direct reads after expiry and limits newly created stories to a maximum 24-hour lifetime. A separate audience/friends-only model is still deferred.
 - Admin membership must be provisioned by the project owner in Firebase Console. Client-side admin self-promotion must remain impossible.
 - Test access rules with at least two normal accounts, one blocked pair, and an admin account before release.
 
