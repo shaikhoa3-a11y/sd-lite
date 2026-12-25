@@ -43,8 +43,9 @@ Actions secrets.
    - `ANDROID_STORE_PASSWORD`: the keystore password.
 
 5. Run **Actions → Build signed ZUNO Android release → Run workflow** on
-   `zuno-final-batch`. The workflow reruns Flutter tests and analysis, builds
-   the signed AAB, and uploads `zuno-release-aab`.
+   `zuno-final-batch`. The workflow reruns Flutter tests and analysis, builds both signed release formats,
+   verifies the AAB/APK signatures, and uploads `zuno-release-aab` and
+   `zuno-release-apk`.
 
 ## Safety and release notes
 
