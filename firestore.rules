@@ -15,8 +15,33 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if signedIn();
+      // Private account/profile fields are visible only to their owner.
+      allow read: if signedIn() && request.auth.uid == userId;
       allow create, update: if signedIn() && request.auth.uid == userId;
+      allow delete: if false;
+    }
+
+    match /publicProfiles/{userId} {
+      // Only non-sensitive fields are mirrored here for people, friends, and search screens.
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'nickname', 'bio', 'hobbies',
+          'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
+        ]);
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'nickname', 'bio', 'hobbies',
+          'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'nickname', 'bio', 'hobbies',
+          'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
+        ]);
       allow delete: if false;
     }
 
