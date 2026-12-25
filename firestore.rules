@@ -206,10 +206,19 @@ service cloud.firestore {
     }
 
     match /stories/{storyId} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.body is string && request.resource.data.body.size() > 0
-        && request.resource.data.body.size() <= 500 && request.resource.data.expiresAt is timestamp;
+      // Stories are readable only while active, including direct document reads.
+      allow read: if signedIn() && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'body', 'createdAt', 'expiresAt'])
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(24, 'h');
       allow update: if false;
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
     }
