@@ -51,6 +51,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'conversations/directBlocked'), {
       memberIds: ['userA', 'userB'], isGroup: false,
     });
+    await setDoc(doc(db, 'friendRequests/acceptedBeforeBlock'), {
+      fromUid: 'userA', toUid: 'userB', status: 'accepted',
+    });
     await setDoc(doc(db, 'blocks/userA_userB'), {
       blockerId: 'userA', blockedId: 'userB',
     });
@@ -132,5 +135,48 @@ test('group moderators cannot grant or revoke moderator roles', async () => {
 test('a blocked pair cannot create a new friend request', async () => {
   await assertFails(setDoc(doc(dbFor('userA'), 'friendRequests/requestBlocked'), {
     fromUid: 'userA', toUid: 'userB', status: 'pending',
+  }));
+});
+
+
+test('a pending friend request cannot be accepted after either party blocks the other', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'friendRequests/pendingBeforeBlock'), {
+      fromUid: 'userA', toUid: 'userB', status: 'pending',
+    });
+  });
+  await assertFails(updateDoc(doc(dbFor('userB'), 'friendRequests/pendingBeforeBlock'), {
+    status: 'accepted',
+  }));
+});
+
+test('a friendship cannot be created for a pair that has blocked each other', async () => {
+  await assertFails(setDoc(doc(dbFor('userA'), 'friendships/blockedPair'), {
+    members: ['userA', 'userB'],
+    requestId: 'acceptedBeforeBlock',
+    createdAt: Timestamp.now(),
+  }));
+});
+
+test('public profile documents reject private contact fields', async () => {
+  await assertFails(setDoc(doc(dbFor('userA'), 'publicProfiles/userA'), {
+    uid: 'userA',
+    displayName: 'User A',
+    email: 'private@example.com',
+    phone: '+201000000000',
+  }));
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'publicProfiles/userA'), {
+    uid: 'userA',
+    displayName: 'User A',
+    nickname: '',
+    bio: '',
+    hobbies: [],
+    avatarUrl: '',
+    coverUrl: '',
+    profileVisibility: 'public',
+    allowTagging: true,
+    showOnlineStatus: true,
+    isOnline: false,
+    lastSeen: Timestamp.now(),
   }));
 });
