@@ -8,7 +8,7 @@ services:
     buildCommand: npm install && npm run build
     startCommand: npm run migrate:prod && npm start
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_VERSION
         value: 24.12.0
@@ -20,19 +20,9 @@ services:
         value: require
       - key: DATABASE_URL
         sync: false
-      - key: JWT_SECRET
-        sync: false
-      - key: VERIFICATION_HMAC_SECRET
-        sync: false
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
-      - key: EMAIL_FROM
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: IMAGEKIT_URL_ENDPOINT
-        value: https://ik.imagekit.io/zunoapp2026
-      - key: IMAGEKIT_PUBLIC_KEY
-        sync: false
-      - key: IMAGEKIT_PRIVATE_KEY
-        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: VERIFICATION_HMAC_SECRET
+        generateValue: true
