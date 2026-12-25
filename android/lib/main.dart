@@ -762,14 +762,52 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   Future<void> _viewStory(QueryDocumentSnapshot<Map<String, dynamic>> story) async {
     final data = story.data();
-    await showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
-      title: Text((data['authorName'] ?? 'قصة').toString()),
-      content: Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 18, height: 1.5)),
-      actions: [
-        if (data['authorId'] == widget.uid) TextButton(onPressed: () async { await story.reference.delete(); if (ctx.mounted) Navigator.pop(ctx); }, child: const Text('حذف القصة')),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
-      ],
-    )));
+    final replyController = TextEditingController();
+    await showDialog<void>(context: context, builder: (ctx) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: Text((data['authorName'] ?? 'قصة').toString()),
+        content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 18, height: 1.5)),
+          const SizedBox(height: 14),
+          const Align(alignment: Alignment.centerRight, child: Text('الردود', style: TextStyle(fontWeight: FontWeight.bold))),
+          SizedBox(height: 150, child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: story.reference.collection('replies').orderBy('createdAt').limit(50).snapshots(),
+            builder: (context, replies) {
+              if (replies.hasError) return const Center(child: Text('تعذر تحميل الردود.'));
+              if (!replies.hasData) return const Center(child: CircularProgressIndicator());
+              if (replies.data!.docs.isEmpty) return const Center(child: Text('كن أول من يرد على القصة.'));
+              return ListView(children: [
+                for (final reply in replies.data!.docs)
+                  ListTile(dense: true, leading: const CircleAvatar(radius: 15, child: Icon(Icons.person, size: 17)), title: Text((reply.data()['authorName'] ?? 'مستخدم').toString()), subtitle: Text((reply.data()['body'] ?? '').toString())),
+              ]);
+            },
+          )),
+          if (data['authorId'] != widget.uid)
+            TextField(controller: replyController, maxLength: 1000, decoration: const InputDecoration(hintText: 'اكتب رداً على القصة...')),
+        ])),
+        actions: [
+          if (data['authorId'] == widget.uid) TextButton(onPressed: () async { await story.reference.delete(); if (ctx.mounted) Navigator.pop(ctx); }, child: const Text('حذف القصة')),
+          if (data['authorId'] != widget.uid) FilledButton(onPressed: () async {
+            final body = replyController.text.trim();
+            if (body.isEmpty) return;
+            try {
+              await story.reference.collection('replies').add({
+                'authorId': widget.uid, 'authorName': widget.user, 'body': body,
+                'createdAt': FieldValue.serverTimestamp(),
+              });
+              await _createInAppNotification(actorId: widget.uid, actorName: widget.user,
+                recipientId: (data['authorId'] ?? '').toString(), type: 'story_reply', body: 'رد على قصتك.');
+              replyController.clear();
+            } catch (_) {
+              if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('تعذر إرسال الرد. تحقق من قواعد Firestore.')));
+            }
+          }, child: const Text('إرسال الرد')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+        ],
+      ),
+    ));
+    replyController.dispose();
   }
 
   Widget _quickAction(IconData icon, String label, Color color, VoidCallback action) => InkWell(onTap: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Row(children: [Icon(icon, color: color, size: 21), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])));
