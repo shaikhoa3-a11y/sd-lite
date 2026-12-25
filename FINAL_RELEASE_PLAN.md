@@ -117,3 +117,10 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 ## Production signing diagnostic — 2026-12-25
 - Inspected signed-release workflow run #2 (ID `51741019058`). The secret-presence validation passed, but decoding `ANDROID_KEYSTORE_BASE64` failed with `base64: invalid input`; Gradle signing, tests, signed AAB build, and artifact upload were skipped. The workflow cleaned up temporary signing files.
 - This indicates the keystore Base64 secret is malformed, truncated, or contains unsupported characters/formatting; it does not establish that the alias/password values are correct. Do not paste any secret or keystore into chat. The owner must re-encode the original `.jks` file as one uninterrupted Base64 string and replace the GitHub secret, then rerun the signed-release workflow.
+
+
+## Owner audit history implementation — 2026-12-25
+- Added `android/lib/admin_audit_page.dart`, an owner-facing read-only screen showing the latest 100 administrative audit events, and linked it from the Super Admin dashboard.
+- Added a Firestore Emulator test covering owner-only audit reads, append-only records, actor binding, and rejection of ordinary-user forged events.
+- The new UI and test are committed to `zuno-final-batch`; Android build #105 and Firestore Rules CI must pass before treating this addition as verified.
+- The screen relies on the existing `adminAudit` rules. It does not publish rules or create the first `admins/{uid}` owner document.
