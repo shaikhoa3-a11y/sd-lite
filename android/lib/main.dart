@@ -675,7 +675,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   }
 
   void _openMenu() {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => ZunoMenuPage(uid: widget.uid, userName: widget.user)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ZunoMenuPage(
+      uid: widget.uid, userName: widget.user,
+      onMessages: () => setState(() => tab = 2),
+    )));
   }
 
   Future<void> _openSettings() async {
@@ -1386,9 +1389,12 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       'birthday': TextEditingController(text: (data['birthday'] ?? '').toString()),
       'alternateEmail': TextEditingController(text: (data['alternateEmail'] ?? '').toString()),
       'phone': TextEditingController(text: (data['phone'] ?? '').toString()),
+      'education': TextEditingController(text: (data['education'] ?? '').toString()),
+      'work': TextEditingController(text: (data['work'] ?? '').toString()),
+      'location': TextEditingController(text: (data['location'] ?? '').toString()),
     };
     final selectedHobbies = <String>{...((data['hobbies'] is List) ? List<String>.from(data['hobbies']) : (data['hobbies'] ?? '').toString().split(',').map((e) => e.trim()).where((e) => e.isNotEmpty))};
-    final labels = {'displayName':'الاسم','nickname':'الكنية','bio':'السيرة الذاتية','avatarUrl':'رابط صورة الملف الشخصي','coverUrl':'رابط صورة الغلاف','birthday':'تاريخ الميلاد','alternateEmail':'بريد إلكتروني إضافي','phone':'رقم الهاتف'};
+    final labels = {'displayName':'الاسم','nickname':'الكنية','bio':'السيرة الذاتية','avatarUrl':'رابط صورة الملف الشخصي','coverUrl':'رابط صورة الغلاف','birthday':'تاريخ الميلاد','alternateEmail':'بريد إلكتروني إضافي','phone':'رقم الهاتف','education':'التعليم','work':'العمل','location':'المدينة أو الموقع'};
     final save = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
       builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
         title: const Text('تعديل الملف الشخصي'),
@@ -1999,9 +2005,10 @@ class AboutZunoPage extends StatelessWidget {
 }
 
 class ZunoMenuPage extends StatelessWidget {
-  const ZunoMenuPage({super.key,required this.uid,required this.userName});
+  const ZunoMenuPage({super.key,required this.uid,required this.userName,required this.onMessages});
   final String uid;
   final String userName;
+  final VoidCallback onMessages;
   void _open(BuildContext context,Widget page)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page));
   @override
   Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
@@ -2017,7 +2024,7 @@ class ZunoMenuPage extends StatelessWidget {
       const SizedBox(height:10),
       GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.55,crossAxisSpacing:10,mainAxisSpacing:10,children:[
         _tile(Icons.people_alt_outlined,'الأصدقاء',()=>_open(context,FriendsPage(uid:uid,userName:userName))),
-        _tile(Icons.chat_bubble_outline,'الرسائل',()=>_open(context,ConversationsPage(uid:uid,userName:userName))),
+        _tile(Icons.chat_bubble_outline,'الرسائل',(){Navigator.pop(context);onMessages();}),
         _tile(Icons.notifications_none,'الإشعارات',()=>_open(context,NotificationsPage(uid:uid))),
         _tile(Icons.people_outline,'المتابعون والمتابَعون',()=>_open(context,FollowListsPage(uid:uid))),
         _tile(Icons.settings_outlined,'الإعدادات',()async{final snap=await FirebaseFirestore.instance.collection('users').doc(uid).get();if(context.mounted)_open(context,SettingsHomePage(uid:uid,initial:snap.data()??{}));}),
