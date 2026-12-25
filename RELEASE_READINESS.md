@@ -9,7 +9,8 @@ Last reviewed: 2026-12-25
 - Disabled profile-friends, friends-only post, and friends-of-friends request options in the UI until their authorization/query enforcement is implemented; unsupported choices now fall back to the safe public/everyone defaults.
 - Added owner/member role metadata and owner-managed moderator assignment for group conversations.
 - Updated Firestore rules to permit owner-managed role metadata changes and to reject mention notifications when the recipient has explicitly disabled tagging.
-- These changes are on a development branch and are not yet merged into `main` or published to Firebase. Do not install or publish this branch until its CI build passes and the latest rules are published by the project owner.
+- CI build **#76 passed** on 2026-12-25 (Flutter analysis, debug APK build, and artifact upload all succeeded). The artifact is `zuno-debug-apk`; it is a debug build, not a signed production release.
+- These changes remain on `zuno-final-batch` and are not yet merged into `main`. The latest Firestore rules on this branch have not been confirmed as published in Firebase Console. Do not treat the branch as launch-ready until the rules are reviewed/published by the project owner and multi-account security tests pass.
 
 This checklist distinguishes code already present from launch blockers that require external setup or real-device verification. A successful debug build is not a production release.
 
