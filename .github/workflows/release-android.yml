@@ -75,7 +75,7 @@ jobs:
           path = Path("build_app/android/app/build.gradle.kts")
           source = path.read_text()
           source = "import java.util.Properties\nimport java.io.FileInputStream\n\n" + source
-          plugin_block = re.search(r"plugins\\s*\\{.*?\\n\\}", source, re.S)
+          plugin_block = re.search(r"plugins\s*\{.*?\n\}", source, re.S)
           if not plugin_block:
               raise SystemExit("Could not locate generated Gradle plugins block")
           signing_values = '''
