@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
 
-const appName = 'SD Lite';
+const appName = 'ZUNO';
 const appTagline = 'تواصل يجمعنا';
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
@@ -87,7 +87,7 @@ class _SDLiteBootstrapState extends State<SDLiteBootstrap> {
             body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               CircleAvatar(radius: 34, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 34)),
               SizedBox(height: 14),
-              Text('SD Lite', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
+              Text('ZUNO', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
               SizedBox(height: 4),
               Text(appTagline, style: TextStyle(color: Colors.black54)),
               SizedBox(height: 18),
@@ -151,7 +151,7 @@ class _AuthGateState extends State<AuthGate> {
           body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             CircleAvatar(radius: 34, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 34)),
             SizedBox(height: 14),
-            Text('SD Lite', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
+            Text('ZUNO', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
             SizedBox(height: 4),
             Text('Developed by Shaikho | شيخو', style: TextStyle(fontSize: 12, color: Colors.black54)),
             SizedBox(height: 18),
@@ -530,7 +530,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             child: Icon(Icons.person, color: Colors.white, size: 21),
           ),
         ),
-        title: const Text('SD Lite', style: TextStyle(color: navy, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+        title: const Text('ZUNO', style: TextStyle(color: navy, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
           _roundAction(Icons.search, _openSearch),
           _roundAction(Icons.chat_bubble_outline, () => setState(() => tab = 2)),
