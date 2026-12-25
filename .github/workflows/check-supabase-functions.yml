@@ -1,0 +1,28 @@
+name: Check ZUNO Supabase Edge Functions
+
+on:
+  push:
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/check-supabase-functions.yml'
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/check-supabase-functions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check ZUNO Edge Function
+        run: deno check supabase/functions/zuno-session/index.ts
