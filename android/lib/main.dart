@@ -30,7 +30,7 @@ const postReactions = <Map<String, String>>[
   {'id': 'angry', 'label': 'زعلتني', 'emoji': '😡'},
   {'id': 'cold', 'label': 'شتّت', 'emoji': '🥶'},
 ];
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const SDLiteBootstrap());
 }
@@ -454,9 +454,21 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     c.dispose();
     if (value == null || (value['body'] ?? '').isEmpty) return;
     try {
+      var avatarUrl = '';
+      try {
+        final profile = await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).get();
+        avatarUrl = (profile.data()?['avatarUrl'] ?? '').toString();
+      } catch (_) {
+        // A missing avatar must never prevent a text post from being published.
+      }
       await FirebaseFirestore.instance.collection('posts').add({
-        'authorId': widget.uid, 'authorName': widget.user, 'body': value['body'],
-        'audience': value['audience'], 'likes': 0, 'createdAt': FieldValue.serverTimestamp(),
+        'authorId': widget.uid,
+        'authorName': widget.user,
+        'authorAvatarUrl': avatarUrl,
+        'body': value['body'],
+        'audience': value['audience'],
+        'likes': 0,
+        'createdAt': FieldValue.serverTimestamp(),
       });
       if (mounted) setState(() => tab = 0);
     } catch (_) { if (mounted) info('تعذر النشر', 'تحقق من اتصال الإنترنت وإعدادات قاعدة البيانات ثم حاول مجدداً.'); }
@@ -731,11 +743,17 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     c.dispose();
     if (body == null || body.isEmpty) return;
     try {
-      final profile = await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).get();
+      var avatarUrl = '';
+      try {
+        final profile = await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).get();
+        avatarUrl = (profile.data()?['avatarUrl'] ?? '').toString();
+      } catch (_) {
+        // Story publishing does not depend on the optional avatar lookup.
+      }
       await FirebaseFirestore.instance.collection('stories').add({
         'authorId': widget.uid,
         'authorName': widget.user,
-        'authorAvatarUrl': (profile.data()?['avatarUrl'] ?? '').toString(),
+        'authorAvatarUrl': avatarUrl,
         'body': body,
         'createdAt': FieldValue.serverTimestamp(),
         'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
@@ -1190,7 +1208,16 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             final myReaction = mine.isEmpty ? null : (mine.first.data()['type'] ?? '').toString();
             return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        CircleAvatar(radius: 21, backgroundColor: navy, child: Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        CircleAvatar(
+          radius: 21,
+          backgroundColor: navy,
+          backgroundImage: (p['authorAvatarUrl'] ?? '').toString().startsWith('https://')
+              ? NetworkImage((p['authorAvatarUrl'] ?? '').toString())
+              : null,
+          child: (p['authorAvatarUrl'] ?? '').toString().startsWith('https://')
+              ? null
+              : Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        ),
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
@@ -1726,15 +1753,15 @@ class _FollowListsPageState extends State<FollowListsPage> {
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     child: Row(children: [
-                      for (var i = 0; i < labels.length; i++)
+                      for (final entry in labels.asMap().entries)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
                           child: ChoiceChip(
-                            label: Text(labels[i]),
-                            selected: selectedTab == i,
+                            label: Text(entry.value),
+                            selected: selectedTab == entry.key,
                             selectedColor: const Color(0xFFE7F1FF),
-                            labelStyle: TextStyle(color: selectedTab == i ? const Color(0xFF1877F2) : Colors.black87, fontWeight: FontWeight.w600),
-                            onSelected: (_) => setState(() => selectedTab = i),
+                            labelStyle: TextStyle(color: selectedTab == entry.key ? const Color(0xFF1877F2) : Colors.black87, fontWeight: FontWeight.w600),
+                            onSelected: (_) => setState(() => selectedTab = entry.key),
                           ),
                         ),
                     ]),
