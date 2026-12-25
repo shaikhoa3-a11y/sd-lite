@@ -2,7 +2,7 @@
 
 The repository now includes a manual GitHub Actions workflow at
 `.github/workflows/release-android.yml`. It builds a signed Android App Bundle
-(`.aab`) only after the owner configures an upload keystore and four repository
+(`.aab`) and release APK only after the owner configures an upload keystore and four repository
 Actions secrets.
 
 ## One-time owner setup
@@ -55,7 +55,7 @@ Actions secrets.
   complicate future Play updates.
 - The workflow is prepared but has not been executed because the owner has not
   yet supplied/configured the signing secrets.
-- A successful AAB build still does not replace Play Console app-signing setup,
+- A successful signed build still does not replace Play Console app-signing setup,
   Data safety declarations, privacy policy, store listing, or real-device QA.
 - Keep Firebase on Spark; this signing process does not enable billing or paid
   Firebase services.
