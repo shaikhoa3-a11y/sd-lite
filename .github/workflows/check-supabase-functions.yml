@@ -27,6 +27,19 @@ jobs:
       - name: Type-check ZUNO Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/zuno-session/index.ts
 
+      - name: Verify deployed Edge Function and database health
+        shell: bash
+        run: |
+          response_file="$(mktemp)"
+          status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
+            --request GET "https://txximsjxldrnepsfomur.supabase.co/functions/v1/zuno-session" \
+            --header "apikey: sb_publishable_LVBF6fb8cRigBWlI9ejVZA_a16FwFV-")"
+          cat "$response_file"
+          if [ "$status" != "200" ] || ! grep -q '"database":"reachable"' "$response_file"; then
+            echo "Edge Function database health check failed: HTTP $status"
+            exit 1
+          fi
+
       - name: Verify deployed function rejects unauthenticated requests
         shell: bash
         run: |
