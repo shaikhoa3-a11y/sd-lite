@@ -238,3 +238,28 @@ test('message recipients can append only their own read and delivery receipt', a
     deliveredTo: ['userA', 'userC'],
   }));
 });
+
+test('block, report and notification writes reject forged or extra fields', async () => {
+  await assertFails(setDoc(doc(dbFor('userA'), 'blocks/userA_userB'), {
+    blockerId: 'userB', blockedId: 'userA', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'blocks/userA_userB'), {
+    blockerId: 'userA', blockedId: 'userB', createdAt: Timestamp.now(), isPermanent: false,
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'reports/reportSpoofed'), {
+    reporterId: 'userB', targetType: 'user', targetId: 'userC',
+    reason: 'This is a valid report reason', status: 'open', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'notifications/notifSpoofed'), {
+    actorId: 'userB', actorName: 'B', recipientId: 'userC',
+    type: 'message', body: 'fake', read: false, createdAt: Timestamp.now(),
+  }));
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'notifications/notifValid'), {
+    actorId: 'userA', actorName: 'A', recipientId: 'userC',
+    type: 'message', body: 'hello', read: false, createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'notifications/notifBlocked'), {
+    actorId: 'userA', actorName: 'A', recipientId: 'userB',
+    type: 'message', body: 'hello', read: false, createdAt: Timestamp.now(),
+  }));
+});
