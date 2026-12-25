@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -338,11 +339,31 @@ class MainPage extends StatefulWidget {
   State<MainPage> createState() => _MainPageState();
 }
 class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _accountStatusSubscription;
+
+  void _watchAccountStatus() {
+    _accountStatusSubscription = FirebaseFirestore.instance.collection('users').doc(widget.uid).snapshots().listen((snapshot) async {
+      final data = snapshot.data();
+      if (data?['isSuspended'] == true) {
+        final reason = (data?['suspensionReason'] ?? '').toString();
+        await FirebaseAuth.instance.signOut();
+        if (!mounted) return;
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => LoginPage(initialMessage: reason.isEmpty
+            ? 'تم إيقاف هذا الحساب من إدارة ZUNO. تواصل مع الدعم للمراجعة.'
+            : 'تم إيقاف هذا الحساب. السبب: $reason')),
+          (route) => false,
+        );
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _ensureUserProfile();
+    _watchAccountStatus();
   }
 
   Future<void> _ensureUserProfile() async {
@@ -422,6 +443,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _accountStatusSubscription?.cancel();
     _markOffline();
     super.dispose();
   }
@@ -2435,7 +2457,9 @@ class _GroupChatPageState extends State<GroupChatPage> {
                   CheckboxListTile(
                     value: selected.contains(person.id),
                     title: Text((person.data()['displayName'] ?? 'مستخدم').toString()),
-                    onChanged: person.id == widget.myUid ? null : (v) => refresh(() {
+                    onChanged: (person.id == widget.myUid || person.id == groupData['createdBy'] ||
+                        (isModerator && roles[person.id] == 'moderator'))
+                        ? null : (v) => refresh(() {
                       if (v == true) { selected.add(person.id); } else { selected.remove(person.id); moderators.remove(person.id); }
                     }),
                   ),
