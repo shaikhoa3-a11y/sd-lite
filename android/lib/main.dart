@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'admin_management_page.dart';
 import 'admin_users_page.dart';
+import 'admin_audit_page.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
@@ -2111,6 +2112,19 @@ class AdminDashboardPage extends StatelessWidget {
                       trailing: const Icon(Icons.chevron_left),
                       onTap: () => Navigator.push(context, MaterialPageRoute(
                         builder: (_) => AdminManagementPage(actorId: uid),
+                      )),
+                    ),
+                  ),
+                if (access.data!.data()?['role'] == 'super_admin')
+                  Card(
+                    color: Colors.white,
+                    child: ListTile(
+                      leading: const Icon(Icons.history, color: navy),
+                      title: const Text('سجل الإجراءات الإدارية'),
+                      subtitle: const Text('عرض آخر 100 إجراء إداري مسجل'),
+                      trailing: const Icon(Icons.chevron_left),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => const AdminAuditPage(),
                       )),
                     ),
                   ),
