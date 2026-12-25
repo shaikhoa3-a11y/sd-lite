@@ -16,11 +16,11 @@ Last reviewed: 2026-12-25
 This checklist distinguishes code already present from launch blockers that require external setup or real-device verification. A successful debug build is not a production release.
 
 ## Latest support-center batch
-- CI build **#87 passed** (unit/widget tests, Flutter analysis, debug APK build, and artifact upload). Artifact: `zuno-debug-apk` (82,309,762 bytes; SHA-256 `994eb3edd5a8c56bbec96d6510ad6bcccb5e64f47890f3fd0746aa1735194b5e`). This is a debug build, not a signed production release.
+- CI build **#88 passed** on 2026-12-25 (unit/widget tests, Flutter analysis, debug APK build, and artifact upload). It validates the support-ticket visibility correction. Build #87 also passed. Both artifacts are debug APKs, not signed production releases.
 - Added an in-app Support Center where signed-in users can submit technical/account issues or suggestions and track their ticket status.
-- Added an admin dashboard section for reviewing open support tickets and moving them to in-progress or resolved.
+- Added an admin dashboard section for reviewing support tickets across statuses. The next code change adds an editable admin reply field, saves replies to `adminReply`, and supports open/in-progress/resolved/closed status transitions; this change is awaiting CI validation.
 - Added Firestore rules so users can create/read only their own support tickets while admins can review and update ticket status/replies. The new rules are committed to `zuno-final-batch` but still require review and publication in Firebase Console before this feature is enabled for production.
-- CI build **#87 passed** and validated the support-center batch. A follow-up admin dashboard correction is now committed and requires its own CI validation. This remains a debug build, not a signed release.
+- CI build **#88 passed** and validated the follow-up dashboard visibility correction. The admin-reply workflow is a subsequent commit and requires its own CI validation. All current CI APKs remain debug builds, not signed releases.
 - The existing `admins/{uid}` membership gate remains provisioned only through a trusted owner action in Firebase Console. A first-owner account must be explicitly provisioned there; no client-side self-promotion is allowed.
 
 ## Confirmed project constraints
