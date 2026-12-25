@@ -195,7 +195,9 @@ service cloud.firestore {
         && request.resource.data.actorId == request.auth.uid
         && request.resource.data.recipientId is string
         && request.resource.data.recipientId != request.auth.uid
-        && request.resource.data.read == false;
+        && request.resource.data.read == false
+        && (request.resource.data.type != 'mention'
+          || get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId)).data.allowTagging == true);
       allow update: if signedIn()
         && resource.data.recipientId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
@@ -236,11 +238,14 @@ service cloud.firestore {
           || (
             resource.data.isGroup == true
             && resource.data.createdBy == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames', 'groupName', 'updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames', 'memberRoles', 'groupName', 'updatedAt'])
             && request.resource.data.memberIds is list
             && request.resource.data.memberIds.size() >= 2
             && request.resource.data.memberIds.size() <= 50
             && request.auth.uid in request.resource.data.memberIds
+            && request.resource.data.memberRoles is map
+            && request.resource.data.memberRoles[request.auth.uid] == 'owner'
+            && request.resource.data.memberRoles.keys().hasOnly(request.resource.data.memberIds)
           )
         );
       allow delete: if false;
