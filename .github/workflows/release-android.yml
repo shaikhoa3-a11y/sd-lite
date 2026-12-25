@@ -2,6 +2,11 @@ name: Build signed ZUNO Android release
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/release-android.yml'
 
 permissions:
   contents: read
@@ -126,6 +131,10 @@ jobs:
         working-directory: build_app
         run: flutter build appbundle --release
 
+      - name: Build signed Android APK
+        working-directory: build_app
+        run: flutter build apk --release
+
       - name: Remove temporary signing material
         if: always()
         run: rm -f build_app/android/key.properties build_app/android/app/upload-keystore.jks
@@ -134,6 +143,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: zuno-release-aab
-          path: build_app/build/app/outputs/bundle/release/app-release.aab
+          path: |
+            build_app/build/app/outputs/bundle/release/app-release.aab
+            build_app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
