@@ -13,6 +13,11 @@ void main() {
       expect(canRetryFriendRequest('accepted'), isFalse);
     });
 
+    test('unknown friend request states are not treated as retryable', () {
+      expect(canRetryFriendRequest('processing'), isFalse);
+      expect(canRetryFriendRequest('cancelled'), isFalse);
+    });
+
     test('a new friend request can be sent when no prior request exists', () {
       expect(canRetryFriendRequest(null), isTrue);
     });
