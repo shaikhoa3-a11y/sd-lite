@@ -105,7 +105,7 @@ class _AuthGateState extends State<AuthGate> {
         );
       }
       final user = snapshot.data;
-      if (user == null) return LoginPage(initialMessage: _accountSuspended ? 'تم إيقاف هذا الحساب من إدارة ZUNO. إذا كنت ترى أن ذلك بالخطأ، تواصل مع الدعم.' : '');
+      if (user == null) return WelcomePage(initialMessage: _accountSuspended ? 'تم إيقاف هذا الحساب من إدارة ZUNO. إذا كنت ترى أن ذلك بالخطأ، تواصل مع الدعم.' : '');
       return MainPage(
         uid: user.uid,
         user: user.displayName?.isNotEmpty == true
@@ -113,6 +113,41 @@ class _AuthGateState extends State<AuthGate> {
             : user.email ?? 'مستخدم ZUNO',
       );
     },
+  );
+}
+
+class WelcomePage extends StatelessWidget {
+  const WelcomePage({super.key, this.initialMessage = ''});
+  final String initialMessage;
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(child: Center(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const CircleAvatar(radius: 52, backgroundColor: navy, child: Icon(Icons.forum_rounded, color: Colors.white, size: 52)),
+            const SizedBox(height: 22),
+            const Text('ZUNO', textAlign: TextAlign.center, style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, color: navy, letterSpacing: 1)),
+            const SizedBox(height: 8),
+            const Text('مساحتك للتواصل والمشاركة', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: Colors.black87)),
+            const SizedBox(height: 8),
+            const Text('اكتشف مجتمعك، شارك أفكارك، وابقَ على تواصل.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, height: 1.6)),
+            if (initialMessage.isNotEmpty) ...[const SizedBox(height: 16), Text(initialMessage, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red, height: 1.5))],
+            const SizedBox(height: 30),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: navy, padding: const EdgeInsets.all(17)),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LoginPage(initialMessage: initialMessage))),
+              icon: const Icon(Icons.login), label: const Text('الدخول إلى ZUNO / إنشاء حساب'),
+            ),
+            const SizedBox(height: 18),
+            const Text('Developed by Shaikho | شيخو', textAlign: TextAlign.center, style: TextStyle(color: Colors.black45, fontSize: 12)),
+          ]),
+        ),
+      ))),
+    ),
   );
 }
 
@@ -576,7 +611,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final pages = [feed(), FriendsPage(uid: widget.uid, userName: widget.user), _messagesPage(), NotificationsPage(uid: widget.uid), profile()];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      appBar: AppBar(elevation: 0, titleSpacing: 16, title: const Text('ZUNO', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+      appBar: AppBar(elevation: 0, leadingWidth: 58, leading: Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).snapshots(), builder: (context, snap) { final avatar=(snap.data?.data()?['avatarUrl'] ?? '').toString(); final name=(snap.data?.data()?['displayName'] ?? widget.user).toString(); return IconButton(tooltip: 'ملفي الشخصي', onPressed: () => setState(() => tab=4), icon: CircleAvatar(radius: 19, backgroundColor: navy, backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null, child: avatar.startsWith('https://') ? null : Text(name.isNotEmpty ? name.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)))); })), titleSpacing: 8, title: const Text('ZUNO', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
           _roundAction(Icons.search, _openSearch),
           _roundAction(Icons.chat_bubble_outline, () => setState(() => tab = 2)),
@@ -1320,7 +1355,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
         Card(color:Colors.white,margin:const EdgeInsets.all(14),child:Column(children:[
-          ListTile(leading:const Icon(Icons.lock_outline),title:const Text('الإعدادات والخصوصية'),subtitle:const Text('التحكم في خصوصية الملف والمنشورات والإشارات'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PrivacySettingsPage(uid:widget.uid,initial:data)))),
+          ListTile(leading:const Icon(Icons.settings_outlined),title:const Text('الإعدادات'),subtitle:const Text('الحساب والخصوصية والأمان والوضع الاحترافي'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SettingsHomePage(uid:widget.uid,initial:data)))),
+           const Divider(height:1),
+           ListTile(leading:const Icon(Icons.lock_outline),title:const Text('الخصوصية'),subtitle:const Text('من يمكنه رؤية ملفك ومنشوراتك والإشارة إليك'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PrivacySettingsPage(uid:widget.uid,initial:data)))),
           const Divider(height:1),
           SwitchListTile(secondary:const Icon(Icons.visibility_outlined),title:const Text('إظهار حالة الظهور'),subtitle:Text(show?'يمكن للآخرين معرفة أنك متصل وآخر ظهورك':'حالة ظهورك مخفية'),value:show,onChanged:_updatePresence),
           ListTile(leading:const Icon(Icons.people_outline),title:const Text('المتابعون والمتابَعون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
@@ -1329,7 +1366,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           ListTile(leading:const Icon(Icons.info_outline),title:const Text('حول تطبيق ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AboutZunoPage()))),
           ListTile(leading:const Icon(Icons.badge_outlined),title:const Text('معرّف حسابك'),subtitle:Text(widget.uid,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()async{await Clipboard.setData(ClipboardData(text:widget.uid));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ معرّف الحساب.')));}),
           StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),builder:(context,a)=>a.data?.exists==true?ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('لوحة إدارة ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminDashboardPage(uid:widget.uid)))):const SizedBox.shrink()),
-          ListTile(leading:const Icon(Icons.logout),title:const Text('تسجيل الخروج'),onTap:()async{await _markOffline();await FirebaseAuth.instance.signOut();if(context.mounted)Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const LoginPage()),(r)=>false);}),
+          ListTile(leading:const Icon(Icons.logout),title:const Text('تسجيل الخروج'),onTap:()async{await _markOffline();await FirebaseAuth.instance.signOut();if(context.mounted)Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(r)=>false);}),
         ])),
       ]);
     },
@@ -1395,6 +1432,145 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage>{
     SwitchListTile(value:allowTags,title:const Text('السماح بالإشارة إليّ'),onChanged:saving?null:(v)=>setState(()=>allowTags=v)),
     const SizedBox(height:12),FilledButton(onPressed:saving?null:save,child:saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Text('حفظ الإعدادات')),
   ])));
+}
+
+class SettingsHomePage extends StatefulWidget {
+  const SettingsHomePage({super.key, required this.uid, required this.initial});
+  final String uid;
+  final Map<String, dynamic> initial;
+  @override
+  State<SettingsHomePage> createState() => _SettingsHomePageState();
+}
+
+class _SettingsHomePageState extends State<SettingsHomePage> {
+  late bool professionalMode;
+  bool saving = false;
+  @override
+  void initState() { super.initState(); professionalMode = widget.initial['professionalMode'] == true; }
+
+  Future<void> _saveProfessional(bool value) async {
+    if (saving) return;
+    setState(() { saving = true; professionalMode = value; });
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.uid).set({
+        'professionalMode': value, 'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value ? 'تم تفعيل الوضع الاحترافي.' : 'تم إيقاف الوضع الاحترافي.')));
+    } catch (_) {
+      if (mounted) { setState(() => professionalMode = !value); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر حفظ الوضع الاحترافي. تحقق من قواعد Firestore المنشورة.'))); }
+    } finally { if (mounted) setState(() => saving = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    backgroundColor: pageBg,
+    appBar: AppBar(title: const Text('الإعدادات')),
+    body: ListView(padding: const EdgeInsets.all(14), children: [
+      const Text('الحساب', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
+      Card(child: Column(children: [
+        ListTile(leading: const Icon(Icons.person_outline), title: const Text('معلومات الملف الشخصي'), subtitle: const Text('الاسم والصورة والسيرة الذاتية والهوايات'), onTap: () => Navigator.pop(context)),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.lock_reset), title: const Text('تغيير كلمة المرور'), subtitle: const Text('تأكيد كلمة المرور الحالية ثم تعيين كلمة جديدة'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangePasswordPage()))),
+      ])),
+      const SizedBox(height: 12),
+      const Text('الخصوصية والأمان', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
+      Card(child: Column(children: [
+        ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('الخصوصية'), subtitle: const Text('إعدادات ظهور الملف والجمهور والإشارات'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PrivacySettingsPage(uid: widget.uid, initial: widget.initial)))),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.block_outlined), title: const Text('المستخدمون المحظورون'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BlockedUsersPage(uid: widget.uid)))),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.support_agent_outlined), title: const Text('مركز المساعدة'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupportCenterPage(uid: widget.uid)))),
+      ])),
+      const SizedBox(height: 12),
+      const Text('أدوات صانع المحتوى', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
+      Card(child: Column(children: [
+        SwitchListTile(value: professionalMode, onChanged: saving ? null : _saveProfessional, secondary: const Icon(Icons.insights_outlined), title: const Text('الوضع الاحترافي'), subtitle: const Text('فعّل أدوات صانع المحتوى وإحصاءات حسابك')),
+        const Divider(height: 1),
+        ListTile(enabled: professionalMode, leading: const Icon(Icons.query_stats), title: const Text('لوحة المحترفين'), subtitle: const Text('ملخص المنشورات والمتابعين والتفاعل'), onTap: professionalMode ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => CreatorDashboardPage(uid: widget.uid))) : null),
+      ])),
+      const SizedBox(height: 12),
+      const Text('معلومات التطبيق', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
+      Card(child: ListTile(leading: const Icon(Icons.info_outline), title: const Text('حول ZUNO'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutZunoPage())))),
+      const SizedBox(height: 12),
+      Card(child: ListTile(leading: const Icon(Icons.logout, color: Colors.red), title: const Text('تسجيل الخروج'), onTap: () async { await FirebaseAuth.instance.signOut(); if (context.mounted) Navigator.of(context).popUntil((route) => route.isFirst); })),
+    ]),
+  ));
+}
+
+class ChangePasswordPage extends StatefulWidget {
+  const ChangePasswordPage({super.key});
+  @override
+  State<ChangePasswordPage> createState() => _ChangePasswordPageState();
+}
+class _ChangePasswordPageState extends State<ChangePasswordPage> {
+  final current = TextEditingController(), next = TextEditingController(), confirm = TextEditingController();
+  bool busy = false, hideCurrent = true, hideNext = true;
+  @override
+  void dispose() { current.dispose(); next.dispose(); confirm.dispose(); super.dispose(); }
+  Future<void> _change() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.email == null) return;
+    if (next.text.length < 6 || next.text != confirm.text) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تأكد من أن كلمة المرور الجديدة 6 أحرف على الأقل وأن التأكيد مطابق.'))); return;
+    }
+    setState(() => busy = true);
+    try {
+      final credential = EmailAuthProvider.credential(email: user.email!, password: current.text);
+      await user.reauthenticateWithCredential(credential);
+      await user.updatePassword(next.text);
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تغيير كلمة المرور بنجاح.'))); Navigator.pop(context); }
+    } on FirebaseAuthException catch (e) {
+      final message = e.code == 'wrong-password' || e.code == 'invalid-credential' ? 'كلمة المرور الحالية غير صحيحة.' : e.code == 'requires-recent-login' ? 'سجّل الدخول مجدداً ثم حاول.' : 'تعذر تغيير كلمة المرور: ${e.code}';
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تغيير كلمة المرور. تحقق من الاتصال.'))); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+  @override
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    appBar: AppBar(title: const Text('تغيير كلمة المرور')),
+    body: ListView(padding: const EdgeInsets.all(18), children: [
+      const Text('لأمان حسابك، أدخل كلمة المرور الحالية أولاً.', style: TextStyle(height: 1.5)),
+      const SizedBox(height: 18),
+      TextField(controller: current, obscureText: hideCurrent, decoration: InputDecoration(labelText: 'كلمة المرور الحالية', border: const OutlineInputBorder(), suffixIcon: IconButton(onPressed: () => setState(() => hideCurrent = !hideCurrent), icon: Icon(hideCurrent ? Icons.visibility : Icons.visibility_off)))),
+      const SizedBox(height: 12),
+      TextField(controller: next, obscureText: hideNext, decoration: InputDecoration(labelText: 'كلمة المرور الجديدة', border: const OutlineInputBorder(), suffixIcon: IconButton(onPressed: () => setState(() => hideNext = !hideNext), icon: Icon(hideNext ? Icons.visibility : Icons.visibility_off)))),
+      const SizedBox(height: 12),
+      TextField(controller: confirm, obscureText: hideNext, decoration: const InputDecoration(labelText: 'تأكيد كلمة المرور الجديدة', border: OutlineInputBorder())),
+      const SizedBox(height: 18),
+      FilledButton(onPressed: busy ? null : _change, child: busy ? const CircularProgressIndicator() : const Text('حفظ كلمة المرور الجديدة')),
+    ]),
+  ));
+}
+
+class CreatorDashboardPage extends StatelessWidget {
+  const CreatorDashboardPage({super.key, required this.uid});
+  final String uid;
+  @override
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    backgroundColor: pageBg, appBar: AppBar(title: const Text('لوحة المحترفين')),
+    body: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('posts').where('authorId', isEqualTo: uid).snapshots(),
+      builder: (context, posts) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('follows').where('followingId', isEqualTo: uid).snapshots(),
+        builder: (context, followers) {
+          final docs = posts.data?.docs ?? [];
+          final reactions = docs.fold<int>(0, (sum, doc) => sum + ((doc.data()['likes'] as num?)?.toInt() ?? 0));
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            const Text('نظرة عامة على حسابك', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('إحصاءات مباشرة من بيانات ZUNO المتاحة. لا تمثل هذه الأرقام أرباحاً أو وصولاً إعلانياً.', style: TextStyle(color: Colors.black54, height: 1.5)),
+            const SizedBox(height: 14),
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              _metric('المنشورات', docs.length, Icons.article_outlined),
+              _metric('المتابعون', followers.data?.docs.length ?? 0, Icons.people_outline),
+              _metric('إجمالي الإعجابات', reactions, Icons.favorite_border),
+            ]),
+          ]);
+        },
+      ),
+    ),
+  ));
+  Widget _metric(String label, int value, IconData icon) => SizedBox(width: 155, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [Icon(icon, color: navy, size: 28), const SizedBox(height: 8), Text('$value', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold)), Text(label, style: const TextStyle(color: Colors.black54))]))));
 }
 
 class AboutZunoPage extends StatelessWidget {
