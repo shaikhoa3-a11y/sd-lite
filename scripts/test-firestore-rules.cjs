@@ -1,0 +1,90 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+const {
+  Timestamp,
+  collection,
+  doc,
+  serverTimestamp,
+  setDoc,
+  writeBatch,
+} = require('firebase/firestore');
+
+async function main() {
+  const projectId = process.env.GCLOUD_PROJECT || 'demo-sd-lite-rules';
+  const rules = fs.readFileSync('firestore.rules', 'utf8');
+  const env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules },
+  });
+
+  try {
+    await env.clearFirestore();
+    const alice = env.authenticatedContext('alice').firestore();
+    const bob = env.authenticatedContext('bob').firestore();
+
+    await assertSucceeds(setDoc(doc(alice, 'stories/story-alice'), {
+      authorId: 'alice',
+      authorName: 'Alice',
+      body: 'قصة اختبار',
+      createdAt: serverTimestamp(),
+      expiresAt: Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000)),
+    }));
+
+    const conversation = doc(alice, 'conversations/alice_bob');
+    const voiceMessage = doc(alice, 'conversations/alice_bob/messages/voice-1');
+    const voiceBatch = writeBatch(alice);
+    voiceBatch.set(conversation, {
+      memberIds: ['alice', 'bob'],
+      memberNames: { alice: 'Alice', bob: 'Bob' },
+      updatedAt: serverTimestamp(),
+    });
+    voiceBatch.set(voiceMessage, {
+      senderId: 'alice',
+      senderName: 'Alice',
+      type: 'voice',
+      audioBase64: 'YQ==',
+      durationSeconds: 2,
+      body: '',
+      createdAt: serverTimestamp(),
+      readBy: ['alice'],
+      deliveredTo: ['alice'],
+    });
+    await assertSucceeds(voiceBatch.commit());
+
+    const textBatch = writeBatch(bob);
+    textBatch.set(doc(bob, 'conversations/alice_bob/messages/text-1'), {
+      senderId: 'bob',
+      senderName: 'Bob',
+      type: 'text',
+      body: 'مرحباً',
+      createdAt: serverTimestamp(),
+      readBy: ['bob'],
+      deliveredTo: ['bob'],
+    });
+    await assertSucceeds(textBatch.commit());
+
+    await assertFails(setDoc(doc(alice, 'admins/alice'), { role: 'owner' }));
+
+    await assertSucceeds(setDoc(doc(alice, 'posts/post-1'), {
+      authorId: 'alice',
+      body: 'منشور تجريبي',
+      audience: 'public',
+      createdAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(bob, 'posts/post-1/reactions/bob'), {
+      userId: 'bob',
+      type: 'zabet',
+      createdAt: serverTimestamp(),
+    }));
+
+    console.log('Firestore rules tests passed: stories, voice/text messages, reactions, and owner protection.');
+  } finally {
+    await env.cleanup();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
