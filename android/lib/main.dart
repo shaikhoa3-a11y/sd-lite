@@ -1492,7 +1492,7 @@ class _SettingsHomePageState extends State<SettingsHomePage> {
       const Text('معلومات التطبيق', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
       Card(child: ListTile(leading: const Icon(Icons.info_outline), title: const Text('حول ZUNO'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutZunoPage())))),
       const SizedBox(height: 12),
-      Card(child: ListTile(leading: const Icon(Icons.logout, color: Colors.red), title: const Text('تسجيل الخروج'), onTap: () async { await FirebaseAuth.instance.signOut(); if (context.mounted) Navigator.of(context).popUntil((route) => route.isFirst); })),
+      Card(child: ListTile(leading: const Icon(Icons.logout, color: Colors.red), title: const Text('تسجيل الخروج'), onTap: () async { await FirebaseAuth.instance.signOut(); if (context.mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomePage()), (route) => false); })),
     ]),
   ));
 }
