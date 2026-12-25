@@ -258,3 +258,9 @@ This checklist distinguishes code already present from launch blockers that requ
 - Earlier UI commits were superseded by run #122 due the workflow's cancel-in-progress policy.
 - These are source-level fixes only. They do not prove the owner UID currently signed into the device matches the bootstrapped UID, nor do they replace real-device multi-account QA.
 - Remaining launch blockers still include secure signed release credentials, trusted account deletion, media upload, verified background push, complete real-device/end-to-end tests, public privacy policy and Google Play disclosures.
+
+
+## CI correction — 2026-12-25
+- Android build #122 (run ID 51782262764) exposed a compile error: the search-result ListTile had two onTap arguments after the profile navigation was added. No tests ran successfully and no APK/AAB artifacts were produced in that run.
+- Removed the duplicate chat onTap, retaining profile navigation on row tap and chat/block/report actions in the overflow menu.
+- Fix commit: 82176bae3b3e24f870c6d126d3f704494de795f1. Android build #123 (run ID 51782407359) is the validation run for this correction and the latest source; await its full conclusion before calling the batch verified.
