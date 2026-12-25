@@ -1084,7 +1084,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     final c = TextEditingController();
     final body = await showDialog<String>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
       title: const Text('الرد على التعليق'),
-      content: TextField(controller: c, autofocus: true, maxLines: 3, decoration: const InputDecoration(hintText: 'اكتب ردك...')),
+      content: TextField(controller: c, autofocus: true, maxLines: 3, maxLength: 2000, decoration: const InputDecoration(hintText: 'اكتب ردك...')),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('إرسال'))],
     )));
     c.dispose();
@@ -1093,28 +1093,43 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       final commentRef = FirebaseFirestore.instance.collection('posts')
           .doc(postId).collection('comments').doc(commentId);
       final comment = await commentRef.get();
+      if (!comment.exists) {
+        if (mounted) info('تعذر إرسال الرد', 'هذا التعليق لم يعد متاحاً.');
+        return;
+      }
+      // Save first with a concrete timestamp. Notification delivery is best-effort
+      // and must never make a successfully saved reply look like a failed reply.
       await commentRef.collection('replies').add({
         'authorId': widget.uid, 'authorName': widget.user, 'body': body,
-        'createdAt': FieldValue.serverTimestamp(),
+        'createdAt': Timestamp.now(),
       });
+      if (mounted) info('تم إرسال الرد', 'تمت إضافة ردك إلى التعليق.');
       final commentAuthor = (comment.data()?['authorId'] ?? '').toString();
       if (commentAuthor.isNotEmpty && commentAuthor != widget.uid) {
-        await _createInAppNotification(
-          actorId: widget.uid, actorName: widget.user,
-          recipientId: commentAuthor, type: 'comment_reply',
-          body: 'رد على تعليقك.',
-        );
+        try {
+          await _createInAppNotification(
+            actorId: widget.uid, actorName: widget.user,
+            recipientId: commentAuthor, type: 'comment_reply',
+            body: 'رد على تعليقك.',
+          );
+        } catch (_) {}
       }
-      final post = await FirebaseFirestore.instance.collection('posts').doc(postId).get();
-      final postAuthor = (post.data()?['authorId'] ?? '').toString();
-      if (postAuthor.isNotEmpty && postAuthor != widget.uid && postAuthor != commentAuthor) {
-        await _createInAppNotification(
-          actorId: widget.uid, actorName: widget.user,
-          recipientId: postAuthor, type: 'post_comment',
-          body: 'أضاف رداً في منشورك.',
-        );
-      }
-    } catch (_) { if (mounted) info('تعذر إرسال الرد', 'تحقق من قواعد Firestore ثم حاول مجدداً.'); }
+      try {
+        final post = await FirebaseFirestore.instance.collection('posts').doc(postId).get();
+        final postAuthor = (post.data()?['authorId'] ?? '').toString();
+        if (postAuthor.isNotEmpty && postAuthor != widget.uid && postAuthor != commentAuthor) {
+          await _createInAppNotification(
+            actorId: widget.uid, actorName: widget.user,
+            recipientId: postAuthor, type: 'post_comment',
+            body: 'أضاف رداً في منشورك.',
+          );
+        }
+      } catch (_) {}
+    } on FirebaseException catch (error) {
+      if (mounted) info('تعذر إرسال الرد', 'رمز الخطأ: ${error.code}\n${error.message ?? 'لا توجد تفاصيل إضافية.'}');
+    } catch (error) {
+      if (mounted) info('تعذر إرسال الرد', error.toString());
+    }
   }
 
   Future<void> _showComments(String postId) async {
@@ -2877,6 +2892,57 @@ class PublicProfilePage extends StatelessWidget {
   final String viewerUid;
   final String viewerName;
 
+  Future<void> _sendFriendRequest(BuildContext context, String targetName) async {
+    final db = FirebaseFirestore.instance;
+    final requestRef = db.collection('friendRequests').doc('${viewerUid}_${profileUid}');
+    try {
+      final existing = await requestRef.get();
+      if (existing.exists) {
+        final status = (existing.data()?['status'] ?? '').toString();
+        if (status == 'pending' || status == 'accepted') return;
+        await requestRef.delete();
+      }
+      await requestRef.set({
+        'fromUid': viewerUid, 'fromName': viewerName,
+        'toUid': profileUid, 'toName': targetName,
+        'status': 'pending', 'createdAt': Timestamp.now(),
+      });
+      try {
+        await db.collection('notifications').add({
+          'recipientId': profileUid, 'actorId': viewerUid, 'actorName': viewerName,
+          'type': 'friend_request', 'body': 'أرسل إليك طلب صداقة.',
+          'read': false, 'createdAt': Timestamp.now(),
+        });
+      } catch (_) {}
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال طلب الصداقة.')));
+    } on FirebaseException catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال طلب الصداقة: ${error.code}')));
+    }
+  }
+
+  Future<void> _respondFriendRequest(BuildContext context, DocumentSnapshot<Map<String, dynamic>> request, bool accept) async {
+    final data = request.data() ?? <String, dynamic>{};
+    try {
+      await request.reference.update({'status': accept ? 'accepted' : 'rejected', 'respondedAt': Timestamp.now()});
+      if (accept) {
+        final ids = [viewerUid, profileUid]..sort();
+        await FirebaseFirestore.instance.collection('friendships').doc('${ids[0]}_${ids[1]}').set({
+          'members': [viewerUid, profileUid], 'requestId': request.id, 'createdAt': Timestamp.now(),
+        });
+        try {
+          await FirebaseFirestore.instance.collection('notifications').add({
+            'recipientId': profileUid, 'actorId': viewerUid, 'actorName': viewerName,
+            'type': 'friend_accepted', 'body': 'قبل طلب صداقتك.',
+            'read': false, 'createdAt': Timestamp.now(),
+          });
+        } catch (_) {}
+      }
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(accept ? 'أصبحتما صديقين.' : 'تم رفض طلب الصداقة.')));
+    } on FirebaseException catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تنفيذ طلب الصداقة: ${error.code}')));
+    }
+  }
+
   Future<void> _toggleFollow(BuildContext context, bool following, String targetName) async {
     final ref = FirebaseFirestore.instance.collection('follows').doc('${viewerUid}_${profileUid}');
     try {
@@ -2974,23 +3040,66 @@ class PublicProfilePage extends StatelessWidget {
                     child: Wrap(alignment: WrapAlignment.center, spacing: 6,
                       children: [for (final hobby in hobbies) Chip(label: Text(hobby))])),
                 Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(children: [
-                    Expanded(child: FilledButton.icon(
-                      onPressed: follow.connectionState == ConnectionState.waiting
-                          ? null : () => _toggleFollow(context, following, name),
-                      icon: Icon(following ? Icons.person_remove_alt_1 : Icons.person_add_alt_1),
-                      label: Text(following ? 'إلغاء المتابعة' : 'متابعة'),
-                    )),
-                    const SizedBox(width: 8),
-                    Expanded(child: OutlinedButton.icon(
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
-                        myUid: viewerUid, myName: viewerName, otherUid: profileUid, otherName: name,
-                      ))),
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: const Text('مراسلة'),
-                    )),
-                  ]),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                  child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    stream: FirebaseFirestore.instance.collection('friendRequests').doc('${viewerUid}_${profileUid}').snapshots(),
+                    builder: (context, outgoing) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance.collection('friendRequests').doc('${profileUid}_${viewerUid}').snapshots(),
+                      builder: (context, incoming) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                        stream: FirebaseFirestore.instance.collection('friendships').doc(([viewerUid, profileUid]..sort()).join('_')).snapshots(),
+                        builder: (context, friendship) {
+                          final outgoingStatus = (outgoing.data?.data()?['status'] ?? '').toString();
+                          final incomingStatus = (incoming.data?.data()?['status'] ?? '').toString();
+                          final isFriend = friendship.data?.exists == true;
+                          Widget friendAction;
+                          if (isFriend) {
+                            friendAction = OutlinedButton.icon(
+                              onPressed: null, icon: const Icon(Icons.people_alt),
+                              label: const Text('صديقان'),
+                            );
+                          } else if (incomingStatus == 'pending' && incoming.data?.exists == true) {
+                            friendAction = FilledButton.icon(
+                              onPressed: () => _respondFriendRequest(context, incoming.data!, true),
+                              icon: const Icon(Icons.person_add_alt_1), label: const Text('قبول طلب الصداقة'),
+                            );
+                          } else if (outgoingStatus == 'pending') {
+                            friendAction = OutlinedButton.icon(
+                              onPressed: null, icon: const Icon(Icons.hourglass_top),
+                              label: const Text('تم إرسال الطلب'),
+                            );
+                          } else {
+                            friendAction = FilledButton.icon(
+                              onPressed: () => _sendFriendRequest(context, name),
+                              icon: const Icon(Icons.person_add_alt_1), label: const Text('إضافة صديق'),
+                            );
+                          }
+                          return Column(children: [
+                            Row(children: [
+                              Expanded(child: friendAction),
+                              const SizedBox(width: 8),
+                              Expanded(child: OutlinedButton.icon(
+                                onPressed: () => _toggleFollow(context, following, name),
+                                icon: Icon(following ? Icons.person_remove_alt_1 : Icons.add_circle_outline),
+                                label: Text(following ? 'إلغاء المتابعة' : 'متابعة'),
+                              )),
+                            ]),
+                            if (incomingStatus == 'pending' && incoming.data?.exists == true && !isFriend)
+                              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                                onPressed: () => _respondFriendRequest(context, incoming.data!, false),
+                                icon: const Icon(Icons.close), label: const Text('رفض الطلب'),
+                              )),
+                            const SizedBox(height: 4),
+                            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
+                                myUid: viewerUid, myName: viewerName, otherUid: profileUid, otherName: name,
+                              ))),
+                              icon: const Icon(Icons.chat_bubble_outline), label: const Text('مراسلة'),
+                            )),
+                          ]);
+                        },
+                      ),
+                    ),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
