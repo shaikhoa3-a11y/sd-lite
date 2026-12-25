@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
-const developerName = 'Shaikho | شيخو';
 String relativeTime(dynamic value) {
   if (value is! Timestamp) return 'الآن';
   final d = DateTime.now().difference(value.toDate());
