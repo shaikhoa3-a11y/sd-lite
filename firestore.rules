@@ -259,7 +259,24 @@ service cloud.firestore {
           && request.resource.data.deliveredTo is list
           && request.resource.data.deliveredTo.size() == 1
           && request.auth.uid in request.resource.data.deliveredTo
-          && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 5000;
+          && (
+            (
+              request.resource.data.type == 'voice'
+              && request.resource.data.audioBase64 is string
+              && request.resource.data.audioBase64.size() > 0
+              && request.resource.data.audioBase64.size() <= 700000
+              && request.resource.data.durationSeconds is number
+              && request.resource.data.durationSeconds >= 1
+              && request.resource.data.durationSeconds <= 30
+            )
+            ||
+            (
+              (!('type' in request.resource.data) || request.resource.data.type == 'text')
+              && request.resource.data.body is string
+              && request.resource.data.body.size() > 0
+              && request.resource.data.body.size() <= 5000
+            )
+          );
         allow update: if isConversationMember() && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'deliveredTo'])
             && request.auth.uid in request.resource.data.readBy
