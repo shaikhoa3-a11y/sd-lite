@@ -20,9 +20,11 @@ This checklist distinguishes code already present from launch blockers that requ
 ## Launch blockers — must be completed before public release
 
 ### Critical: privacy and Firestore rules
-- Current `users/{userId}` rule allows every signed-in user to read every user document. The same documents include profile fields such as phone, birthday, and alternate email. This is a privacy exposure.
-- Do not simply restrict `users` reads without migrating the app's people/friends/followers/search/group-member lookups; those screens currently query the users collection.
-- Required remediation: split public profile fields into a public-readable profile collection and private account fields into owner-only documents; migrate readers/writers; then test every query and deploy reviewed rules from the Firebase Console.
+- The repository source now separates public profile fields into `publicProfiles/{userId}` and restricts `users/{userId}` reads to the account owner. Phone, birthday, and alternate email remain in the private `users` document.
+- People, friends, followers, blocked-user, search, messaging, and group-member lookups were migrated to `publicProfiles`.
+- This rules change is committed to GitHub but is **not deployed to Firebase Console**. The project owner must publish the reviewed `firestore.rules` before installing the new app build; otherwise the new `publicProfiles` reads will be denied.
+- Existing users are mirrored to `publicProfiles` when they next open the updated app. Users who have not opened it yet may not appear in people/search lists until they sign in and their public profile is created.
+- Verify every query and test with at least two ordinary accounts before public launch.
 - Stories are currently readable by all signed-in users; audience/privacy controls need a product decision and matching rules.
 - Admin membership must be provisioned by the project owner in Firebase Console. Client-side admin self-promotion must remain impossible.
 - Test access rules with at least two normal accounts, one blocked pair, and an admin account before release.
