@@ -10,5 +10,16 @@ class AppConfig {
   static const supabasePublishableKey =
       'sb_publishable_LVBF6fb8cRigBWlI9ejVZA_a16FwFV-';
 
-  static bool get hasApiBaseUrl => apiBaseUrl.startsWith('https://');
+  static bool isValidApiBaseUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        !uri.hasQuery &&
+        !uri.hasFragment &&
+        !value.contains(r'\\s');
+  }
+
+  static bool get hasApiBaseUrl => isValidApiBaseUrl(apiBaseUrl);
 }
