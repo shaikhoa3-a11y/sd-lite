@@ -15,6 +15,14 @@ Last reviewed: 2026-12-25
 
 This checklist distinguishes code already present from launch blockers that require external setup or real-device verification. A successful debug build is not a production release.
 
+## Latest support-center batch
+- CI build **#86 passed** (unit/widget tests, Flutter analysis, debug APK build, and artifact upload).
+- Added an in-app Support Center where signed-in users can submit technical/account issues or suggestions and track their ticket status.
+- Added an admin dashboard section for reviewing open support tickets and moving them to in-progress or resolved.
+- Added Firestore rules so users can create/read only their own support tickets while admins can review and update ticket status/replies. The new rules are committed to `zuno-final-batch` but still require review and publication in Firebase Console before this feature is enabled for production.
+- CI build **#87** is queued to validate this batch. This is still a debug build, not a signed release.
+- The existing `admins/{uid}` membership gate remains provisioned only through a trusted owner action in Firebase Console. A first-owner account must be explicitly provisioned there; no client-side self-promotion is allowed.
+
 ## Confirmed project constraints
 - Android application package: `com.shaikho.sd_lite`
 - Firebase project: `sd-lite-911b9`
