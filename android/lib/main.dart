@@ -2081,8 +2081,12 @@ class AdminDashboardPage extends StatelessWidget {
                 if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
                 return 0;
               });
-              if (items.isEmpty) return const Center(child: Text('لا توجد بلاغات مفتوحة حالياً.'));
+              if (items.isEmpty) return ListView(padding: const EdgeInsets.all(16), children: [
+                ListTile(leading: const Icon(Icons.lightbulb_outline), title: const Text('صندوق اقتراحات المستخدمين'), subtitle: const Text('مراجعة الرسائل الواردة من المستخدمين'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SuggestionsAdminPage(uid: uid)))),
+                const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد بلاغات مفتوحة حالياً.'))),
+              ]);
               return ListView(padding: const EdgeInsets.all(12), children: [
+                ListTile(leading: const Icon(Icons.lightbulb_outline), title: const Text('صندوق اقتراحات المستخدمين'), subtitle: const Text('مراجعة الرسائل الواردة من المستخدمين'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SuggestionsAdminPage(uid: uid)))),
                 Padding(padding: const EdgeInsets.all(6), child: Text('البلاغات المفتوحة: ${items.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                 for (final report in items)
                   Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2102,6 +2106,48 @@ class AdminDashboardPage extends StatelessWidget {
               ]);
             },
           );
+        },
+      ),
+    ),
+  );
+}
+
+class SuggestionsAdminPage extends StatelessWidget {
+  const SuggestionsAdminPage({super.key, required this.uid});
+  final String uid;
+  Future<void> _setStatus(BuildContext context, DocumentSnapshot<Map<String, dynamic>> doc, String status) async {
+    try {
+      await doc.reference.update({'status': status, 'reviewedAt': FieldValue.serverTimestamp()});
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحديث حالة الاقتراح.')));
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تحديث الاقتراح. تحقق من صلاحيات المالك وقواعد Firestore.')));
+    }
+  }
+  @override Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('اقتراحات المستخدمين')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('suggestions').orderBy('createdAt', descending: true).limit(100).snapshots(),
+        builder: (context, snap) {
+          if (snap.hasError) return const Center(child: Text('تعذر تحميل الاقتراحات. تحقق من نشر قواعد Firestore.'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.data!.docs.isEmpty) return const Center(child: Text('لا توجد اقتراحات واردة حالياً.'));
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            for (final doc in snap.data!.docs)
+              Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('${doc.data()['category'] ?? 'اقتراح'} • ${doc.data()['userName'] ?? 'مستخدم'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                if ((doc.data()['title'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(doc.data()['title'].toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text((doc.data()['body'] ?? '').toString())),
+                Text('الحالة: ${doc.data()['status'] ?? 'new'}', style: const TextStyle(color: Colors.black54)),
+                Wrap(spacing: 8, children: [
+                  TextButton(onPressed: () => _setStatus(context, doc, 'reviewed'), child: const Text('تمت المراجعة')),
+                  TextButton(onPressed: () => _setStatus(context, doc, 'planned'), child: const Text('مخطط')),
+                  TextButton(onPressed: () => _setStatus(context, doc, 'completed'), child: const Text('تم التنفيذ')),
+                  TextButton(onPressed: () => _setStatus(context, doc, 'declined'), child: const Text('مرفوض')),
+                ]),
+              ]))),
+          ]);
         },
       ),
     ),
