@@ -3,6 +3,11 @@ name: Deploy ZUNO Firestore Rules
 on:
   workflow_dispatch:
     inputs:
+      source_ref:
+        description: "Branch or commit containing the tested Firestore rules"
+        required: true
+        default: "zuno-final-batch"
+        type: string
       confirm_project:
         description: "Type sd-lite-911b9 to confirm the Firebase project"
         required: true
@@ -19,15 +24,22 @@ jobs:
         shell: bash
         env:
           CONFIRM_PROJECT: ${{ inputs.confirm_project }}
+          SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           set -euo pipefail
           if [ "$CONFIRM_PROJECT" != "sd-lite-911b9" ]; then
             echo "::error::Project confirmation did not match sd-lite-911b9"
             exit 1
           fi
+          if [ -z "$SOURCE_REF" ]; then
+            echo "::error::A source branch or commit is required"
+            exit 1
+          fi
 
-      - name: Checkout repository
+      - name: Checkout tested rules source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -38,7 +50,7 @@ jobs:
         run: npm install
 
       - name: Run Firestore Emulator authorization tests
-        run: npx firebase emulators:exec --only firestore --project demo-zuno-rules "npm run test:rules"
+        run: ./node_modules/.bin/firebase emulators:exec --only firestore --project demo-zuno-rules "npm run test:rules"
 
       - name: Authenticate Firebase CLI
         env:
@@ -62,7 +74,7 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/zuno-firebase-service-account.json" >> "$GITHUB_ENV"
 
       - name: Deploy Firestore rules to the confirmed Spark project
-        run: npx firebase-tools deploy --only firestore:rules --project sd-lite-911b9 --non-interactive
+        run: ./node_modules/.bin/firebase deploy --only firestore:rules --project sd-lite-911b9 --non-interactive
 
       - name: Remove temporary Firebase credentials
         if: always()
