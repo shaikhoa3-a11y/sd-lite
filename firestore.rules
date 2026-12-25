@@ -285,7 +285,19 @@ service cloud.firestore {
             && request.resource.data.body.size() > 0
             && request.resource.data.body.size() <= 5000)
         );
-        allow delete: if isConversationMember() && resource.data.senderId == request.auth.uid;
+        allow delete: if isConversationMember() && (
+          resource.data.senderId == request.auth.uid
+          || (
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.isGroup == true
+            && (
+              get(/databases/$(database)/documents/conversations/$(conversationId)).data.createdBy == request.auth.uid
+              || (
+                get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberRoles is map
+                && get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberRoles[request.auth.uid] == 'moderator'
+              )
+            )
+          )
+        );
       }
     }
   }
