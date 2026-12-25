@@ -28,19 +28,19 @@ service cloud.firestore {
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && request.resource.data.keys().hasOnly([
-          'uid', 'displayName', 'nickname', 'bio', 'hobbies',
-          'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
+          'uid', 'displayName', 'nickname', 'bio', 'hobbies', 'avatarUrl', 'coverUrl',
+          'profileVisibility', 'allowTagging', 'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
         ]);
       allow update: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && request.resource.data.keys().hasOnly([
-          'uid', 'displayName', 'nickname', 'bio', 'hobbies',
-          'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
+          'uid', 'displayName', 'nickname', 'bio', 'hobbies', 'avatarUrl', 'coverUrl',
+          'profileVisibility', 'allowTagging', 'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
         ])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'displayName', 'nickname', 'bio', 'hobbies',
-          'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
+          'displayName', 'nickname', 'bio', 'hobbies', 'avatarUrl', 'coverUrl',
+          'profileVisibility', 'allowTagging', 'showOnlineStatus', 'isOnline', 'lastSeen', 'updatedAt'
         ]);
       allow delete: if false;
     }
