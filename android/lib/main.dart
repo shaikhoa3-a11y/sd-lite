@@ -1728,9 +1728,10 @@ class AdminDashboardPage extends StatelessWidget {
                 if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
                 return 0;
               });
-              if (items.isEmpty) return const Center(child: Text('لا توجد بلاغات مفتوحة حالياً.'));
               return ListView(padding: const EdgeInsets.all(12), children: [
                 Padding(padding: const EdgeInsets.all(6), child: Text('البلاغات المفتوحة: ${items.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                if (items.isEmpty)
+                  const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد بلاغات مفتوحة حالياً.')),
                 for (final report in items)
                   Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text(report.data()['targetType'] == 'post' ? 'بلاغ عن منشور' : 'بلاغ عن مستخدم', style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -1748,7 +1749,7 @@ class AdminDashboardPage extends StatelessWidget {
                   ]))),
                 const Padding(padding: EdgeInsets.fromLTRB(6, 20, 6, 6), child: Text('مشاكل وطلبات المستخدمين', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                 StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  stream: FirebaseFirestore.instance.collection('supportTickets').where('status', isEqualTo: 'open').snapshots(),
+                  stream: FirebaseFirestore.instance.collection('supportTickets').snapshots(),
                   builder: (context, tickets) {
                     if (tickets.hasError) return const Text('تعذر تحميل طلبات الدعم.');
                     if (!tickets.hasData) return const Center(child: CircularProgressIndicator());
