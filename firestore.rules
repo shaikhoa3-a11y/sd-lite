@@ -20,9 +20,18 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Private account/profile fields are visible only to their owner.
-      allow read: if signedIn() && request.auth.uid == userId;
-      allow create, update: if signedIn() && request.auth.uid == userId;
+      // Account data is private to its owner; moderators may inspect it for support and safety.
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if signedIn() && request.auth.uid == userId;
+      allow update: if (signedIn() && request.auth.uid == userId)
+        || (isAdmin()
+          && !exists(/databases/$(database)/documents/admins/$(userId))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'isSuspended', 'suspensionReason', 'suspendedAt', 'suspendedBy', 'updatedAt'
+          ])
+          && request.resource.data.isSuspended is bool
+          && request.resource.data.suspensionReason is string
+          && request.resource.data.suspendedBy == request.auth.uid);
       allow delete: if false;
     }
 
@@ -191,9 +200,12 @@ service cloud.firestore {
 
     match /adminAudit/{eventId} {
       allow read: if isSuperAdmin();
-      allow create: if isSuperAdmin()
+      allow create: if isAdmin()
         && request.resource.data.actorId == request.auth.uid
-        && request.resource.data.action in ['admin_created', 'admin_updated', 'admin_removed']
+        && request.resource.data.action in [
+          'admin_created', 'admin_updated', 'admin_removed',
+          'user_suspended', 'user_reactivated'
+        ]
         && request.resource.data.targetId is string
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
