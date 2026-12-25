@@ -1,0 +1,139 @@
+name: Build signed ZUNO Android release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Validate signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_STORE_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Generate Android project and configure Firebase
+        run: |
+          set -euo pipefail
+          flutter create --platforms=android --project-name sd_lite --org com.shaikho build_app
+          cp -R android/lib build_app/
+          cp -R android/test build_app/test
+          if [ -d android/android ]; then cp -R android/android/. build_app/android/; fi
+          cp android/pubspec.yaml build_app/pubspec.yaml
+          mkdir -p build_app/android/app
+          cp android/google-services.json build_app/android/app/google-services.json
+          sed -i 's/android:label="[^"]*"/android:label="ZUNO"/; s/android:icon="@mipmap\/ic_launcher"/android:icon="@drawable\/zuno_launcher_icon"/' build_app/android/app/src/main/AndroidManifest.xml
+          sed -i '/id("dev.flutter.flutter-plugin-loader")/a\    id("com.google.gms.google-services") version "4.4.2" apply false' build_app/android/settings.gradle.kts
+          sed -i '/id("dev.flutter.flutter-gradle-plugin")/a\    id("com.google.gms.google-services")' build_app/android/app/build.gradle.kts
+
+      - name: Configure release signing from repository secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > build_app/android/app/upload-keystore.jks
+          {
+            printf 'storePassword=%s\n' "$ANDROID_STORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'storeFile=app/upload-keystore.jks\n'
+          } > build_app/android/key.properties
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("build_app/android/app/build.gradle.kts")
+          source = path.read_text()
+          source = "import java.util.Properties\nimport java.io.FileInputStream\n\n" + source
+          plugin_block = re.search(r"plugins\\s*\\{.*?\\n\\}", source, re.S)
+          if not plugin_block:
+              raise SystemExit("Could not locate generated Gradle plugins block")
+          signing_values = '''
+          val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+          '''
+          source = source[:plugin_block.end()] + "\n" + signing_values + source[plugin_block.end():]
+          if 'signingConfig = signingConfigs.getByName("debug")' not in source:
+              raise SystemExit("Generated Gradle release signing block changed; refusing an unsigned build")
+          source = source.replace(
+              '    buildTypes {',
+              '''    signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = rootProject.file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+
+              buildTypes {''',
+              1,
+          )
+          source = source.replace(
+              'signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName("release")',
+              1,
+          )
+          path.write_text(source)
+          PY
+
+      - name: Resolve Flutter dependencies
+        working-directory: build_app
+        run: flutter pub get
+
+      - name: Run unit and widget tests
+        working-directory: build_app
+        run: flutter test
+
+      - name: Analyze Dart and Flutter code
+        working-directory: build_app
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
+
+      - name: Build signed Android App Bundle
+        working-directory: build_app
+        run: flutter build appbundle --release
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f build_app/android/key.properties build_app/android/app/upload-keystore.jks
+
+      - name: Upload signed AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zuno-release-aab
+          path: build_app/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
