@@ -73,7 +73,7 @@ test('ordinary users cannot promote themselves or edit moderation fields', async
 
 test('only super admin can create ordinary admin membership', async () => {
   await assertFails(setDoc(doc(dbFor('adminC'), 'admins/newAdmin'), { role: 'admin' }));
-  await assertSucceeds(setDoc(doc(dbFor('ownerD'), 'admins/newAdmin'), { role: 'admin' }));
+  await assertSucceeds(setDoc(doc(dbFor('ownerD'), 'admins/newAdmin'), { uid: 'newAdmin', role: 'admin', createdAt: Timestamp.now(), createdBy: 'ownerD' }));
 });
 
 test('owner cannot demote or delete their own super-admin membership', async () => {
