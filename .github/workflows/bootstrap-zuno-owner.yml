@@ -1,0 +1,98 @@
+name: Bootstrap ZUNO first Super Admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      owner_uid:
+        description: Firebase Authentication UID of the verified owner account
+        required: true
+        type: string
+      confirm_project:
+        description: Type sd-lite-911b9 to confirm the target Firebase project
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zuno-first-owner-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    if: github.actor == 'shaikhoa3-a11y'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check project confirmation
+        env:
+          CONFIRM_PROJECT: ${{ inputs.confirm_project }}
+        run: |
+          set -euo pipefail
+          test "$CONFIRM_PROJECT" = "sd-lite-911b9" || {
+            echo "::error::Project confirmation did not match."
+            exit 1
+          }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Firebase Admin SDK
+        run: npm install --no-save firebase-admin@^13
+
+      - name: Verify owner account and create protected Firestore membership
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          OWNER_UID: ${{ inputs.owner_uid }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { cert, initializeApp } from 'firebase-admin/app';
+          import { getAuth } from 'firebase-admin/auth';
+          import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+
+          const projectId = 'sd-lite-911b9';
+          const uid = (process.env.OWNER_UID || '').trim();
+          if (!uid || uid.length > 128 || /\s/.test(uid)) {
+            throw new Error('A valid Firebase Authentication UID is required.');
+          }
+          const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+          if (!raw) throw new Error('Missing FIREBASE_SERVICE_ACCOUNT_JSON repository secret.');
+          const account = JSON.parse(raw);
+          if (account.project_id !== projectId) {
+            throw new Error('Service account belongs to a different Firebase project.');
+          }
+          initializeApp({ credential: cert(account), projectId });
+          const auth = getAuth();
+          const user = await auth.getUser(uid);
+          if (user.disabled || !user.emailVerified || !user.email) {
+            throw new Error('Owner account must exist, be enabled, and have a verified email.');
+          }
+
+          const db = getFirestore();
+          const ref = db.collection('admins').doc(uid);
+          await db.runTransaction(async (tx) => {
+            const existing = await tx.get(ref);
+            if (existing.exists) {
+              const role = existing.get('role');
+              if (role === 'super_admin') {
+                console.log('The specified account is already the Super Admin; no change made.');
+                return;
+              }
+              throw new Error('An admin membership already exists for this UID; refusing to overwrite it.');
+            }
+            tx.create(ref, {
+              uid,
+              role: 'super_admin',
+              createdAt: FieldValue.serverTimestamp(),
+              createdBy: 'bootstrap-workflow',
+            });
+          });
+          const verify = await ref.get();
+          if (!verify.exists || verify.get('role') !== 'super_admin' || verify.get('uid') !== uid) {
+            throw new Error('Owner membership verification failed.');
+          }
+          console.log('First Super Admin membership created and verified for the supplied UID.');
+          NODE
