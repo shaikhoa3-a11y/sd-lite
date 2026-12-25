@@ -2,7 +2,7 @@ name: Check SD Lite backend
 
 on:
   push:
-    branches: [main]
+    branches: [main, zuno-final-batch]
     paths:
       - "backend/**"
       - ".github/workflows/build-backend.yml"
