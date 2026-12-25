@@ -63,6 +63,18 @@ jobs:
         working-directory: build_app
         run: flutter build apk --debug
 
+      - name: Build release-mode App Bundle for validation
+        working-directory: build_app
+        run: flutter build appbundle --release
+
+      - name: Upload release-mode validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zuno-release-validation-aab
+          path: build_app/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
