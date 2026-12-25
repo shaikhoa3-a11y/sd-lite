@@ -78,11 +78,23 @@ service cloud.firestore {
         || ((!('moderationStatus' in resource.data) || resource.data.moderationStatus != 'hidden') && (resource.data.audience == 'public' || !('audience' in resource.data)))
       );
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'authorId', 'authorName', 'body', 'audience', 'mentions',
+          'mentionNames', 'likes', 'createdAt'
+        ])
         && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.authorName.size() <= 80
         && request.resource.data.body is string
         && request.resource.data.body.size() > 0
         && request.resource.data.body.size() <= 10000
-        && (!('audience' in request.resource.data) || request.resource.data.audience in ['public', 'onlyMe']);
+        && request.resource.data.audience in ['public', 'onlyMe']
+        && request.resource.data.mentions is list
+        && request.resource.data.mentions.size() <= 10
+        && request.resource.data.mentionNames is map
+        && request.resource.data.likes is int
+        && request.resource.data.likes == 0
+        && request.resource.data.createdAt is timestamp;
       allow update: if (
         signedIn() && resource.data.authorId == request.auth.uid
         && (!('moderationStatus' in resource.data) || resource.data.moderationStatus != 'hidden')
@@ -295,6 +307,9 @@ service cloud.firestore {
 
     match /supportTickets/{ticketId} {
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'userId', 'subject', 'details', 'category', 'status', 'createdAt', 'updatedAt'
+        ])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.subject is string
         && request.resource.data.subject.size() >= 4
@@ -303,7 +318,9 @@ service cloud.firestore {
         && request.resource.data.details.size() >= 10
         && request.resource.data.details.size() <= 2000
         && request.resource.data.category in ['technical', 'account', 'suggestion']
-        && request.resource.data.status == 'open';
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt'])
