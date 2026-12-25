@@ -5,8 +5,9 @@
 ## Current architecture facts
 
 - The Android client signs users in with Firebase Authentication and writes application data directly to Cloud Firestore.
-- `AppConfig.apiBaseUrl` defaults to an empty string; the Flutter client does not have a configured HTTPS backend URL.
-- The repository's Express/PostgreSQL backend is a separate foundation and is not currently deployed or wired into the Android client.
+- The Flutter client has a configured HTTPS Supabase Edge Function URL and calls `zuno-session` after Firebase sign-in to synchronize a server-side profile. This call is best-effort and does not gate app access.
+- The `zuno-session` function verifies Firebase ID tokens and uses a server-only Supabase key. The Express/PostgreSQL backend remains a separate foundation and is not deployed or wired into the Android client.
+- Supabase currently contains nine public tables with RLS enabled. A live privilege check confirmed that neither `anon` nor `authenticated` has table `SELECT` privileges; `service_role` does. The absence of RLS policies is therefore an intentional deny-by-default posture for this server-only schema, not evidence that the Android client can use these tables.
 - Firestore rules intentionally deny client deletion of the user's `users/{uid}` and `publicProfiles/{uid}` documents, reports, support tickets, and conversation parent documents.
 - Firebase Storage is not configured. Profile and cover images are HTTPS URL fields.
 
