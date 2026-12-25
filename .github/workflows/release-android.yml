@@ -74,7 +74,7 @@ jobs:
           import re
           path = Path("build_app/android/app/build.gradle.kts")
           source = path.read_text()
-          plugin_block = re.search(r"plugins\\s*\\{.*?\\n\\}", source, re.S)
+          plugin_block = re.search(r"plugins\s*\{.*?\n\}", source, re.S)
           if not plugin_block:
               raise SystemExit("Could not locate generated Gradle plugins block")
           signing_values = '''
@@ -87,7 +87,7 @@ jobs:
               keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
           '''
-          source = source[:plugin_block.end()] + "\\n" + signing_values + source[plugin_block.end():]
+          source = source[:plugin_block.end()] + "\n" + signing_values + source[plugin_block.end():]
           if 'signingConfig = signingConfigs.getByName("debug")' not in source:
               raise SystemExit("Generated Gradle release signing block changed; refusing an unsigned build")
           source = source.replace(
