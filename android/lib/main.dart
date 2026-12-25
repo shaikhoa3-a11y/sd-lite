@@ -11,7 +11,7 @@ import 'admin_management_page.dart';
 import 'admin_users_page.dart';
 import 'admin_audit_page.dart';
 
-const navy = Color(0xFF123E31);
+const navy = Color(0xFF1877F2);
 const pageBg = Color(0xFFF0F2F5);
 
 bool canRetryFriendRequest(String? status) =>
@@ -1526,11 +1526,22 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         if ((data['nickname'] ?? '').toString().isNotEmpty) Text((data['nickname']).toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.black54)),
         if ((data['bio'] ?? '').toString().isNotEmpty) Padding(padding:const EdgeInsets.fromLTRB(22,8,22,0),child:Text(data['bio'].toString(),textAlign:TextAlign.center)),
         if (hobbies.isNotEmpty) Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Wrap(alignment:WrapAlignment.center,spacing:6,runSpacing:4,children:[for(final h in hobbies) Chip(label:Text(h),visualDensity:VisualDensity.compact)])),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-          _profileCount('الأصدقاء',FirebaseFirestore.instance.collection('friendships').where('members',arrayContains:widget.uid),onTap:()=>setState(()=>tab=1)),
-          _profileCount('المتابعون',FirebaseFirestore.instance.collection('follows').where('followingId',isEqualTo:widget.uid),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
-          _profileCount('يتابع',FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:widget.uid),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
-        ])),
+        Card(
+          color: Colors.white,
+          margin: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _profileCount('المنشورات', FirebaseFirestore.instance.collection('posts').where('authorId', isEqualTo: widget.uid)),
+                _profileCount('الأصدقاء', FirebaseFirestore.instance.collection('friendships').where('members', arrayContains: widget.uid), onTap: () => setState(() => tab = 1)),
+                _profileCount('المتابعون', FirebaseFirestore.instance.collection('follows').where('followingId', isEqualTo: widget.uid), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: widget.uid)))),
+                _profileCount('يتابع', FirebaseFirestore.instance.collection('follows').where('followerId', isEqualTo: widget.uid), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: widget.uid)))),
+              ],
+            ),
+          ),
+        ),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Row(children:[
           Expanded(child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
           const SizedBox(width:8),
@@ -2155,7 +2166,19 @@ class ZunoMenuPage extends StatelessWidget {
   @override
   Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
     backgroundColor:pageBg,
-    appBar:AppBar(backgroundColor:pageBg,elevation:0,title:const Text('القائمة',style:TextStyle(fontWeight:FontWeight.w900,fontSize:26))),
+    appBar:AppBar(
+      backgroundColor: pageBg,
+      elevation: 0,
+      title: const Text('القائمة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 26)),
+      actions: [
+        IconButton(
+          tooltip: 'البحث عن أشخاص',
+          icon: const Icon(Icons.search, size: 25),
+          onPressed: () => _open(context, SearchPage(uid: uid, userName: userName)),
+        ),
+        const SizedBox(width: 6),
+      ],
+    ),
     body:ListView(padding:const EdgeInsets.fromLTRB(14,8,14,24),children:[
       Card(color:Colors.white,child:ListTile(
         leading:StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('publicProfiles').doc(uid).snapshots(),builder:(context,s){final d=s.data?.data()??{};final url=(d['avatarUrl']??'').toString();return CircleAvatar(backgroundImage:url.startsWith('https://')?NetworkImage(url):null,child:url.startsWith('https://')?null:const Icon(Icons.person));}),
