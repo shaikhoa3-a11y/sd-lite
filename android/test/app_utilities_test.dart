@@ -1,0 +1,21 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sd_lite/main.dart';
+
+void main() {
+  group('ZUNO shared app utilities', () {
+    test('missing timestamps are presented as now', () {
+      expect(relativeTime(null), 'الآن');
+    });
+
+    test('recent timestamps are formatted in minutes', () {
+      final fiveMinutesAgo =
+          Timestamp.fromDate(DateTime.now().subtract(const Duration(minutes: 5)));
+      expect(relativeTime(fiveMinutesAgo), 'منذ 5 دقيقة');
+    });
+
+    test('post reaction identifiers are unique', () {
+      final ids = postReactions.map((reaction) => reaction['id']).toList();
+      expect(ids.toSet().length, ids.length);
+    });
+  });
+}
