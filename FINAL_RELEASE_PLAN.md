@@ -26,7 +26,7 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - [x] Ensure owners can see their own `onlyMe` posts without exposing them to other accounts: feed now merges the public feed with an author-only query; Firestore post reads already restrict non-public posts to their author/admin.
 - [ ] Enforce friend-request privacy (`everyone` / `friendsOfFriends`) in writes and rules. The unsupported friends-of-friends option is disabled in the UI for now.
 - [ ] Enforce tagging preference in the post flow and rules; test legacy profiles and disabled recipients.
-- [ ] Decide story audience and enforce it; current story reads are available to all signed-in users.
+- [x] Enforce active-story expiry in Firestore rules (including direct document reads) and cap new story lifetime at 24 hours. [ ] Define a friends/custom story audience separately.
 - [ ] Review conversation creation/member changes and group role changes against unauthorized member injection.
 - [ ] Test rules with at least two normal users, a blocked pair, a group owner, a moderator, and an admin.
 - [ ] Publish the final reviewed `firestore.rules` once through the project owner's Firebase Console.
@@ -75,7 +75,7 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 ## Current verified status
 
 - [x] Development branch #70 compiled successfully; Flutter analyze, debug APK build, and artifact upload succeeded.
-- [ ] Rebuild and verify the current post-#70 feed/privacy UI corrections.
+- [ ] Rebuild and verify the current post-#71 feed/privacy UI corrections.
 - [x] Post mention picker and Firestore in-app mention notifications are present in the development branch.
 - [x] Initial owner/member role metadata and owner-managed moderator assignment are present.
 - [ ] This is not a final release: current artifact is a debug APK.
