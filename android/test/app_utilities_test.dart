@@ -9,6 +9,23 @@ void main() {
       expect(AppConfig.apiBaseUrl, isNot(contains('YOUR_API_HOST')));
     });
 
+
+    test('backend endpoint rejects non-HTTPS and hostless URLs', () {
+      expect(AppConfig.isValidApiBaseUrl('http://api.example.com'), isFalse);
+      expect(AppConfig.isValidApiBaseUrl('https:///functions'), isFalse);
+    });
+
+    test('backend endpoint rejects embedded credentials and URL parameters', () {
+      expect(AppConfig.isValidApiBaseUrl('https://user:pass@example.com/api'), isFalse);
+      expect(AppConfig.isValidApiBaseUrl('https://example.com/api?token=x'), isFalse);
+      expect(AppConfig.isValidApiBaseUrl('https://example.com/api#section'), isFalse);
+    });
+
+    test('backend endpoint rejects whitespace and accepts a clean HTTPS URL', () {
+      expect(AppConfig.isValidApiBaseUrl('https://example.com/api path'), isFalse);
+      expect(AppConfig.isValidApiBaseUrl('https://example.com/functions/v1'), isTrue);
+    });
+
     test('backend endpoint uses HTTPS', () {
       expect(Uri.parse(AppConfig.apiBaseUrl).scheme, 'https');
       expect(AppConfig.hasApiBaseUrl, isTrue);
