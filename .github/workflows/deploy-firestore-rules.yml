@@ -23,8 +23,8 @@ jobs:
       - name: Verify deployment target
         shell: bash
         env:
-          CONFIRM_PROJECT: ${{ inputs.confirm_project }}
-          SOURCE_REF: ${{ inputs.source_ref }}
+          CONFIRM_PROJECT: ${{ github.event.inputs.confirm_project }}
+          SOURCE_REF: ${{ github.event.inputs.source_ref }}
         run: |
           set -euo pipefail
           if [ "$CONFIRM_PROJECT" != "sd-lite-911b9" ]; then
@@ -39,7 +39,7 @@ jobs:
       - name: Checkout tested rules source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref }}
+          ref: ${{ github.event.inputs.source_ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
