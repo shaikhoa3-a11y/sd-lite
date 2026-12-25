@@ -66,3 +66,12 @@
 - اختبارات آلية واختبارات تكامل لقاعدة البيانات والبريد وFirebase Admin.
 - مراقبة وتنبيهات ونسخ احتياطي واستعادة وحماية إضافية من إساءة الاستخدام.
 - مراجعة الخصوصية والمتطلبات القانونية واختبار ميداني على أجهزة فعلية.
+
+
+## Supabase Edge session endpoint
+The current free deployment uses the Supabase Edge Function `zuno-session` at:
+`https://txximsjxldrnepsfomur.supabase.co/functions/v1/zuno-session`
+
+It validates Firebase ID tokens (project `sd-lite-911b9`, issuer, audience, RS256 signature, and verified email) before linking or creating the backend user row. The function uses the server-injected Supabase secret key; no secret is shipped in Android or committed to the repository.
+
+All backend-owned public tables have RLS enabled and direct grants revoked for `PUBLIC`, `anon`, and `authenticated`. The Edge Function is the trusted server-side access path. The existing Express routes for social/admin/media/email workflows are not hosted by this Edge Function yet; Flutter's social features continue to use Firestore.
