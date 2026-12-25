@@ -112,8 +112,14 @@ class _LoginPageState extends State<LoginPage> {
   final name = TextEditingController(), email = TextEditingController(), password = TextEditingController();
   bool register = false, hide = true, busy = false;
   String message = '';
+
   @override
-  void dispose() { name.dispose(); email.dispose(); password.dispose(); super.dispose(); }
+  void dispose() {
+    name.dispose();
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
 
   String authMessage(FirebaseAuthException e) {
     switch (e.code) {
@@ -135,7 +141,9 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final mail = email.text.trim();
       if (register) {
-        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: mail, password: password.text);
+        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: mail, password: password.text,
+        );
         await credential.user?.updateDisplayName(name.text.trim());
         await credential.user?.sendEmailVerification();
         await FirebaseAuth.instance.signOut();
@@ -144,7 +152,9 @@ class _LoginPageState extends State<LoginPage> {
           message = 'أنشأنا حسابك وأرسلنا رابط التحقق إلى بريدك. افتح الرسالة واضغط الرابط، ثم سجّل الدخول.';
         });
       } else {
-        final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(email: mail, password: password.text);
+        final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: mail, password: password.text,
+        );
         await credential.user?.reload();
         final user = FirebaseAuth.instance.currentUser;
         if (user == null || !user.emailVerified) {
@@ -155,7 +165,10 @@ class _LoginPageState extends State<LoginPage> {
         }
         if (mounted) {
           Navigator.pushReplacement(context, MaterialPageRoute(
-            builder: (_) => MainPage(uid: user.uid, user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم ZUNO'),
+            builder: (_) => MainPage(
+              uid: user.uid,
+              user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم ZUNO',
+            ),
           ));
         }
       }
@@ -170,29 +183,97 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> resetPassword() async {
     final mail = email.text.trim();
-    if (!RegExp(r'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+
-    body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 440), child: Form(key: form, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const SizedBox(height: 30), const CircleAvatar(radius: 42, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 42)),
-        const SizedBox(height: 18), const Text('ZUNO', textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: navy)),
-        const Text('تواصل يجمعنا', textAlign: TextAlign.center),
-        const SizedBox(height: 5),
-        const Text('Developed by Shaikho | شيخو', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 30),
-        Text(register ? 'إنشاء حساب جديد' : 'مرحباً بعودتك', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
-        if (register) ...[const SizedBox(height: 14), const Text('الاسم'), TextFormField(controller: name, decoration: const InputDecoration(hintText: 'اكتب اسمك'), validator: (v) => register && (v == null || v.trim().length < 2) ? 'اكتب اسمك' : null)],
-        const SizedBox(height: 14), const Text('البريد الإلكتروني'),
-        TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: 'name@example.com'), validator: (v) => v == null || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim()) ? 'أدخل بريداً صحيحاً' : null),
-        const SizedBox(height: 14), const Text('كلمة المرور'),
-        TextFormField(controller: password, obscureText: hide, decoration: InputDecoration(hintText: '6 أحرف على الأقل', suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide), icon: Icon(hide ? Icons.visibility : Icons.visibility_off))), validator: (v) => v == null || v.length < 6 ? 'كلمة المرور قصيرة' : null),
-        const SizedBox(height: 18),
-        if (message.isNotEmpty) Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFEAF3EE), borderRadius: BorderRadius.circular(10)), child: Text(message, style: const TextStyle(height: 1.5))),
-        const SizedBox(height: 12),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: navy, padding: const EdgeInsets.all(16)), onPressed: busy ? null : submit, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(register ? 'إنشاء الحساب وإرسال التحقق' : 'تسجيل الدخول')),
-        TextButton(onPressed: busy ? null : () => setState(() { register = !register; message = ''; }), child: Text(register ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً')),
-        if (!register) TextButton(onPressed: busy ? null : resetPassword, child: const Text('نسيت كلمة المرور؟')),
-        const Text('لن تتمكن من الدخول قبل تأكيد بريدك الإلكتروني.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
-      ]))))))
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail)) {
+      setState(() => message = 'أدخل بريدك الإلكتروني الصحيح أولاً لإرسال رابط الاستعادة.');
+      return;
+    }
+    if (busy) return;
+    setState(() { busy = true; message = ''; });
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: mail);
+      if (mounted) setState(() => message =
+        'إذا كان البريد مسجلاً، فسيصلك رابط استعادة كلمة المرور. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.');
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => message = authMessage(e));
+    } catch (_) {
+      if (mounted) setState(() => message = 'تعذر إرسال رابط الاستعادة. تحقق من الإنترنت وحاول مجدداً.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(child: Center(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Form(key: form, child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 30),
+              const CircleAvatar(radius: 42, backgroundColor: navy,
+                child: Icon(Icons.forum, color: Colors.white, size: 42)),
+              const SizedBox(height: 18),
+              const Text('ZUNO', textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: navy)),
+              const Text('تواصل يجمعنا', textAlign: TextAlign.center),
+              const SizedBox(height: 5),
+              const Text('Developed by Shaikho | شيخو', textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 30),
+              Text(register ? 'إنشاء حساب جديد' : 'مرحباً بعودتك',
+                style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+              if (register) ...[
+                const SizedBox(height: 14),
+                const Text('الاسم'),
+                TextFormField(controller: name,
+                  decoration: const InputDecoration(hintText: 'اكتب اسمك'),
+                  validator: (v) => register && (v == null || v.trim().length < 2) ? 'اكتب اسمك' : null),
+              ],
+              const SizedBox(height: 14),
+              const Text('البريد الإلكتروني'),
+              TextFormField(controller: email, keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(hintText: 'name@example.com'),
+                validator: (v) => v == null || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())
+                  ? 'أدخل بريداً صحيحاً' : null),
+              const SizedBox(height: 14),
+              const Text('كلمة المرور'),
+              TextFormField(controller: password, obscureText: hide,
+                decoration: InputDecoration(hintText: '6 أحرف على الأقل',
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => hide = !hide),
+                    icon: Icon(hide ? Icons.visibility : Icons.visibility_off))),
+                validator: (v) => v == null || v.length < 6 ? 'كلمة المرور قصيرة' : null),
+              const SizedBox(height: 18),
+              if (message.isNotEmpty) Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFEAF3EE),
+                  borderRadius: BorderRadius.circular(10)),
+                child: Text(message, style: const TextStyle(height: 1.5))),
+              const SizedBox(height: 12),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: navy, padding: const EdgeInsets.all(16)),
+                onPressed: busy ? null : submit,
+                child: busy
+                  ? const SizedBox(width: 20, height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(register ? 'إنشاء الحساب وإرسال التحقق' : 'تسجيل الدخول')),
+              if (!register)
+                TextButton(onPressed: busy ? null : resetPassword,
+                  child: const Text('نسيت كلمة المرور؟')),
+              TextButton(
+                onPressed: busy ? null : () => setState(() { register = !register; message = ''; }),
+                child: Text(register ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً')),
+              const Text('لن تتمكن من الدخول قبل تأكيد بريدك الإلكتروني.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+            ],
+          )),
+        ),
+      ))),
     ),
   );
 }
