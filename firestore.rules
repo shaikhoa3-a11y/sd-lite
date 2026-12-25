@@ -197,7 +197,7 @@ service cloud.firestore {
         && request.resource.data.recipientId != request.auth.uid
         && request.resource.data.read == false
         && (request.resource.data.type != 'mention'
-          || get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId)).data.allowTagging == true);
+          || (!('allowTagging' in get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId)).data) || get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientId)).data.allowTagging == true));
       allow update: if signedIn()
         && resource.data.recipientId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
