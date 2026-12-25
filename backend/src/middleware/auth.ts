@@ -1,7 +1,8 @@
 import type {Request,Response,NextFunction} from "express";
 import jwt from "jsonwebtoken";
 import {config} from "../config.js";
-import {pool} from "../db/pool.js";
+import {verifyFirebaseIdToken} from "../firebase/admin.js";
+import {ensureBackendUser} from "../firebase/identity.js";
 
 export type Role="user"|"support"|"moderator"|"admin"|"owner";
 type AuthClaims={userId:string;role:Role;scope?:"email_verification"};
@@ -12,30 +13,22 @@ function bearerToken(req:Request) {
   return header?.startsWith("Bearer ") ? header.slice(7) : null;
 }
 
+const rank:Record<Role,number>={user:0,support:1,moderator:2,admin:3,owner:4};
+
+/** Mobile API requests use Firebase ID tokens; user identity and role are resolved server-side. */
 export async function authenticate(req:Request,res:Response,next:NextFunction) {
   const token=bearerToken(req);
   if(!token){res.status(401).json({error:"unauthorized"});return;}
-  let claims:AuthClaims;
+  let decoded;
   try {
-    claims=jwt.verify(token,config.jwtSecret,{issuer:"sd-lite-api",audience:"sd-lite-app"}) as AuthClaims;
+    decoded=await verifyFirebaseIdToken(token);
   } catch {
-    res.status(401).json({error:"invalid_token"});
-    return;
-  }
-  if(claims.scope==="email_verification"){res.status(403).json({error:"verification_token_scope"});return;}
-  if(typeof claims.userId!=="string" || !claims.userId){
-    res.status(401).json({error:"invalid_token"});
+    res.status(401).json({error:"invalid_firebase_token"});
     return;
   }
   try {
-    // JWTs are short-lived, but role changes and suspensions must take effect
-    // immediately rather than waiting for an already-issued token to expire.
-    const result=await pool.query(
-      "SELECT role,status,email_verified_at FROM users WHERE id=$1",
-      [claims.userId]
-    );
-    const account=result.rows[0];
-    if(!account || account.status!=="active" || !account.email_verified_at){
+    const account=await ensureBackendUser(decoded);
+    if(!account || account.status!=="active"){
       res.status(403).json({error:"account_not_active"});
       return;
     }
@@ -43,13 +36,14 @@ export async function authenticate(req:Request,res:Response,next:NextFunction) {
       res.status(403).json({error:"invalid_account_role"});
       return;
     }
-    req.auth={userId:claims.userId,role:account.role as Role};
+    req.auth={userId:account.id,role:account.role as Role};
     next();
   } catch(error) {
     next(error);
   }
 }
 
+/** Legacy short-lived email-verification JWTs are scoped to verification routes only. */
 export function authenticateEmailVerification(req:Request,res:Response,next:NextFunction) {
   const token=bearerToken(req);
   if(!token){res.status(401).json({error:"unauthorized"});return;}
@@ -63,7 +57,6 @@ export function authenticateEmailVerification(req:Request,res:Response,next:Next
   }
 }
 
-const rank:Record<Role,number>={user:0,support:1,moderator:2,admin:3,owner:4};
 export function requireRole(min:Role) {
   return (req:Request,res:Response,next:NextFunction)=>{
     if(!req.auth || req.auth.scope || rank[req.auth.role]<rank[min]){
