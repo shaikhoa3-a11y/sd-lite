@@ -1,7 +1,14 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function authenticated() { return request.auth != null; }
+    // Suspended accounts retain read access to their own status document so the app
+    // can display the reason, but cannot access other application collections.
+    function signedIn() {
+      return authenticated()
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuspended != true);
+    }
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
@@ -21,7 +28,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       // Account data is private to its owner; moderators may inspect it for support and safety.
-      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow read: if (authenticated() && request.auth.uid == userId) || isAdmin();
       allow create: if signedIn() && request.auth.uid == userId;
       allow update: if (signedIn() && request.auth.uid == userId
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
