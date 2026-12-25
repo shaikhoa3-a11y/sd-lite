@@ -649,6 +649,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(elevation: 0, leadingWidth: 112, leading: Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).snapshots(), builder: (context, snap) { final avatar=(snap.data?.data()?['avatarUrl'] ?? '').toString(); final name=(snap.data?.data()?['displayName'] ?? widget.user).toString(); return InkWell(borderRadius: BorderRadius.circular(24), onTap: () => setState(() => tab=4), child: Row(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 19, backgroundColor: navy, backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null, child: avatar.startsWith('https://') ? null : Text(name.isNotEmpty ? name.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))), const SizedBox(width: 5), Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)))])); })), titleSpacing: 8, title: const Text('ZUNO', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
+          _roundAction(Icons.menu, _openMenu),
           _roundAction(Icons.settings_outlined, _openSettings),
           _roundAction(Icons.search, _openSearch),
           _roundAction(Icons.chat_bubble_outline, () => setState(() => tab = 2)),
@@ -671,6 +672,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     Navigator.push(context, MaterialPageRoute(
       builder: (_) => SearchPage(uid: widget.uid, userName: widget.user),
     ));
+  }
+
+  void _openMenu() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ZunoMenuPage(uid: widget.uid, userName: widget.user)));
   }
 
   Future<void> _openSettings() async {
@@ -1437,6 +1442,33 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           _profileCount('يتابع',FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:widget.uid)),
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
+        Card(color:Colors.white,margin:const EdgeInsets.fromLTRB(14,12,14,4),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          const Text('التفاصيل الشخصية',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+          const SizedBox(height:8),
+          if ((data['bio']??'').toString().isNotEmpty) _profileDetail(Icons.info_outline,'نبذة',(data['bio']).toString()),
+          if ((data['birthday']??'').toString().isNotEmpty) _profileDetail(Icons.cake_outlined,'تاريخ الميلاد',(data['birthday']).toString()),
+          if ((data['education']??'').toString().isNotEmpty) _profileDetail(Icons.school_outlined,'التعليم',(data['education']).toString()),
+          if ((data['work']??'').toString().isNotEmpty) _profileDetail(Icons.work_outline,'العمل',(data['work']).toString()),
+          if ((data['location']??'').toString().isNotEmpty) _profileDetail(Icons.location_on_outlined,'الموقع',(data['location']).toString()),
+          if ((data['phone']??'').toString().isNotEmpty) _profileDetail(Icons.phone_outlined,'الهاتف',(data['phone']).toString()),
+          if ((data['alternateEmail']??'').toString().isNotEmpty) _profileDetail(Icons.alternate_email,'البريد الإضافي',(data['alternateEmail']).toString()),
+          if (hobbies.isNotEmpty) _profileDetail(Icons.interests_outlined,'الهوايات',hobbies.join(' · ')),
+          Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit_outlined),label:const Text('تعديل التفاصيل'))),
+        ]))),
+        Card(color:Colors.white,margin:const EdgeInsets.fromLTRB(14,6,14,4),child:Column(children:[
+          ListTile(title:const Text('الأصدقاء',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),trailing:TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('عرض الكل'))),
+          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('friendships').where('members',arrayContains:widget.uid).limit(8).snapshots(),builder:(context,friendSnap){
+            if(friendSnap.hasError)return const Padding(padding:EdgeInsets.all(12),child:Text('تعذر تحميل الأصدقاء.'));
+            if(!friendSnap.hasData)return const Padding(padding:EdgeInsets.all(12),child:CircularProgressIndicator());
+            final ids=<String>{};
+            for(final f in friendSnap.data!.docs){for(final id in List<String>.from(f.data()['members']??const [])){if(id!=widget.uid)ids.add(id);}}
+            if(ids.isEmpty)return const Padding(padding:EdgeInsets.all(16),child:Text('لم تضف أصدقاء بعد. ابحث عن أشخاص وأرسل طلب صداقة.',textAlign:TextAlign.center));
+            return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('publicProfiles').where(FieldPath.documentId,whereIn:ids.take(10).toList()).snapshots(),builder:(context,profiles){
+              if(!profiles.hasData)return const Padding(padding:EdgeInsets.all(10),child:CircularProgressIndicator());
+              return SizedBox(height:112,child:ListView(scrollDirection:Axis.horizontal,children:[for(final person in profiles.data!.docs)SizedBox(width:100,child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PublicProfilePage(profileUid:person.id,viewerUid:widget.uid,viewerName:widget.user))),child:Column(children:[CircleAvatar(radius:30,backgroundImage:((person.data()['avatarUrl']??'').toString().startsWith('https://'))?NetworkImage(person.data()['avatarUrl'].toString()):null,child:const Icon(Icons.person)),const SizedBox(height:5),Text((person.data()['displayName']??'مستخدم').toString(),maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center)]))]));
+            });
+          }),
+        ])),
         const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1556,6 +1588,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     },
   );
 
+  Widget _profileDetail(IconData icon,String label,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,size:19,color:Colors.black54),const SizedBox(width:9),Text('$label: ',style:const TextStyle(fontWeight:FontWeight.w700)),Expanded(child:Text(value))]));
   Widget _profileCount(String label, Query<Map<String,dynamic>> query) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:query.snapshots(),builder:(context,s)=>Column(children:[Text('${s.data?.docs.length ?? 0}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:Colors.black54,fontSize:12))]));
 }
 
@@ -1963,6 +1996,39 @@ class AboutZunoPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+class ZunoMenuPage extends StatelessWidget {
+  const ZunoMenuPage({super.key,required this.uid,required this.userName});
+  final String uid;
+  final String userName;
+  void _open(BuildContext context,Widget page)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page));
+  @override
+  Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
+    backgroundColor:pageBg,
+    appBar:AppBar(backgroundColor:pageBg,elevation:0,title:const Text('القائمة',style:TextStyle(fontWeight:FontWeight.w900,fontSize:26))),
+    body:ListView(padding:const EdgeInsets.fromLTRB(14,8,14,24),children:[
+      Card(color:Colors.white,child:ListTile(
+        leading:StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('publicProfiles').doc(uid).snapshots(),builder:(context,s){final d=s.data?.data()??{};final url=(d['avatarUrl']??'').toString();return CircleAvatar(backgroundImage:url.startsWith('https://')?NetworkImage(url):null,child:url.startsWith('https://')?null:const Icon(Icons.person));}),
+        title:Text(userName,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:const Text('عرض ملفك الشخصي'),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.pop(context),
+      )),
+      const SizedBox(height:10),
+      Card(color:Colors.white,child:ListTile(leading:const Icon(Icons.person_add_alt_1,color:navy),title:const Text('دعوة الأصدقاء'),subtitle:const Text('شارك رابط دعوة ZUNO'),onTap:()=>Share.share('انضم إليّ على ZUNO، مساحة للتواصل والمشاركة.'))),
+      const SizedBox(height:10),
+      GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.55,crossAxisSpacing:10,mainAxisSpacing:10,children:[
+        _tile(Icons.people_alt_outlined,'الأصدقاء',()=>_open(context,FriendsPage(uid:uid,userName:userName))),
+        _tile(Icons.chat_bubble_outline,'الرسائل',()=>_open(context,ConversationsPage(uid:uid,userName:userName))),
+        _tile(Icons.notifications_none,'الإشعارات',()=>_open(context,NotificationsPage(uid:uid))),
+        _tile(Icons.people_outline,'المتابعون والمتابَعون',()=>_open(context,FollowListsPage(uid:uid))),
+        _tile(Icons.settings_outlined,'الإعدادات',()async{final snap=await FirebaseFirestore.instance.collection('users').doc(uid).get();if(context.mounted)_open(context,SettingsHomePage(uid:uid,initial:snap.data()??{}));}),
+        _tile(Icons.block_outlined,'المحظورون',()=>_open(context,BlockedUsersPage(uid:uid))),
+        _tile(Icons.support_agent_outlined,'مركز المساعدة',()=>_open(context,SupportCenterPage(uid:uid))),
+        _tile(Icons.info_outline,'حول ZUNO',()=>_open(context,const AboutZunoPage())),
+      ]),
+      const Padding(padding:EdgeInsets.only(top:14),child:Text('أقسام Marketplace وReels والصفحات والذكريات الظاهرة في مرجع فيسبوك ليست وظائف متاحة بعد في ZUNO؛ لذلك لم أضع لها أزراراً شكلية.',style:TextStyle(color:Colors.black54,height:1.5))),
+    ]),
+  ));
+  Widget _tile(IconData icon,String label,VoidCallback action)=>Material(color:Colors.white,borderRadius:BorderRadius.circular(14),child:InkWell(borderRadius:BorderRadius.circular(14),onTap:action,child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(border:Border.all(color:const Color(0xFFE1E4E8)),borderRadius:BorderRadius.circular(14)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,color:navy,size:28),const SizedBox(height:9),Text(label,style:const TextStyle(fontWeight:FontWeight.w700))]))));
 }
 
 class FriendsPage extends StatefulWidget {
