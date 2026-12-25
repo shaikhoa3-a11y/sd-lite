@@ -658,16 +658,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                       ? 'متصل الآن'
                       : 'آخر ظهور: ${relativeTime(person.data()['lastSeen'])}'),
               trailing: const Icon(Icons.chevron_left),
-              onTap: () {
-                Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => ChatPage(
-                    myUid: widget.uid,
-                    myName: widget.user,
-                    otherUid: person.id,
-                    otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
-                  ),
-                ));
-              },
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfilePage(
+                uid: widget.uid, viewerName: widget.user, personId: person.id,
+              ))),
             ),
         ],
       );
@@ -769,14 +762,52 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   Future<void> _viewStory(QueryDocumentSnapshot<Map<String, dynamic>> story) async {
     final data = story.data();
-    await showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
-      title: Text((data['authorName'] ?? 'قصة').toString()),
-      content: Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 18, height: 1.5)),
-      actions: [
-        if (data['authorId'] == widget.uid) TextButton(onPressed: () async { await story.reference.delete(); if (ctx.mounted) Navigator.pop(ctx); }, child: const Text('حذف القصة')),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
-      ],
-    )));
+    final replyController = TextEditingController();
+    await showDialog<void>(context: context, builder: (ctx) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: Text((data['authorName'] ?? 'قصة').toString()),
+        content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text((data['body'] ?? '').toString(), style: const TextStyle(fontSize: 18, height: 1.5)),
+          const SizedBox(height: 14),
+          const Align(alignment: Alignment.centerRight, child: Text('الردود', style: TextStyle(fontWeight: FontWeight.bold))),
+          SizedBox(height: 150, child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: story.reference.collection('replies').orderBy('createdAt').limit(50).snapshots(),
+            builder: (context, replies) {
+              if (replies.hasError) return const Center(child: Text('تعذر تحميل الردود.'));
+              if (!replies.hasData) return const Center(child: CircularProgressIndicator());
+              if (replies.data!.docs.isEmpty) return const Center(child: Text('كن أول من يرد على القصة.'));
+              return ListView(children: [
+                for (final reply in replies.data!.docs)
+                  ListTile(dense: true, leading: const CircleAvatar(radius: 15, child: Icon(Icons.person, size: 17)), title: Text((reply.data()['authorName'] ?? 'مستخدم').toString()), subtitle: Text((reply.data()['body'] ?? '').toString())),
+              ]);
+            },
+          )),
+          if (data['authorId'] != widget.uid)
+            TextField(controller: replyController, maxLength: 1000, decoration: const InputDecoration(hintText: 'اكتب رداً على القصة...')),
+        ])),
+        actions: [
+          if (data['authorId'] == widget.uid) TextButton(onPressed: () async { await story.reference.delete(); if (ctx.mounted) Navigator.pop(ctx); }, child: const Text('حذف القصة')),
+          if (data['authorId'] != widget.uid) FilledButton(onPressed: () async {
+            final body = replyController.text.trim();
+            if (body.isEmpty) return;
+            try {
+              await story.reference.collection('replies').add({
+                'authorId': widget.uid, 'authorName': widget.user, 'body': body,
+                'createdAt': FieldValue.serverTimestamp(),
+              });
+              await _createInAppNotification(actorId: widget.uid, actorName: widget.user,
+                recipientId: (data['authorId'] ?? '').toString(), type: 'story_reply', body: 'رد على قصتك.');
+              replyController.clear();
+            } catch (_) {
+              if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('تعذر إرسال الرد. تحقق من قواعد Firestore.')));
+            }
+          }, child: const Text('إرسال الرد')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+        ],
+      ),
+    ));
+    replyController.dispose();
   }
 
   Widget _quickAction(IconData icon, String label, Color color, VoidCallback action) => InkWell(onTap: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Row(children: [Icon(icon, color: color, size: 21), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])));
@@ -1393,7 +1424,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
         Card(color:Colors.white,margin:const EdgeInsets.all(14),child:Column(children:[
-          ListTile(leading:const Icon(Icons.lock_outline),title:const Text('الإعدادات والخصوصية'),subtitle:const Text('التحكم في خصوصية الملف والمنشورات والإشارات'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PrivacySettingsPage(uid:widget.uid,initial:data)))),
+          ListTile(leading:const Icon(Icons.lock_outline),title:const Text('الإعدادات والخصوصية'),subtitle:const Text('التحكم في خصوصية الملف والمنشورات والإشارات'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SettingsHubPage(uid:widget.uid)))),
           const Divider(height:1),
           SwitchListTile(secondary:const Icon(Icons.visibility_outlined),title:const Text('إظهار حالة الظهور'),subtitle:Text(show?'يمكن للآخرين معرفة أنك متصل وآخر ظهورك':'حالة ظهورك مخفية'),value:show,onChanged:_updatePresence),
           ListTile(leading:const Icon(Icons.people_outline),title:const Text('المتابعون والمتابَعون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
@@ -1408,6 +1439,145 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget _profileCount(String label, Query<Map<String,dynamic>> query) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:query.snapshots(),builder:(context,s)=>Column(children:[Text('${s.data?.docs.length ?? 0}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:Colors.black54,fontSize:12))]));
+}
+
+
+class SettingsHubPage extends StatelessWidget {
+  const SettingsHubPage({super.key, required this.uid});
+  final String uid;
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(title: const Text('إعدادات ZUNO'), backgroundColor: Colors.white),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+        builder: (context, snap) {
+          final data = snap.data?.data() ?? <String, dynamic>{};
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            Card(color: Colors.white, child: Column(children: [
+              ListTile(leading: const Icon(Icons.person_outline), title: const Text('معلومات الحساب'), subtitle: const Text('الاسم والنبذة والبيانات الشخصية'), onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('يمكن تعديل الاسم والنبذة من صفحة الملف الشخصي. البريد وتاريخ الميلاد خاصان ولا يظهران للعامة.')))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.lock_outline), title: const Text('الخصوصية'), subtitle: const Text('خصوصية الملف والمنشورات وطلبات الصداقة والإشارات'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PrivacySettingsPage(uid: uid, initial: data)))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.security_outlined), title: const Text('الأمان'), subtitle: const Text('إدارة جلسة الحساب وتسجيل الخروج'), onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(title: const Text('أمان الحساب'), content: const Text('استخدم كلمة مرور قوية ولا تشارك رمز التحقق. يمكنك تسجيل الخروج من هذا الجهاز.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))]))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.history), title: const Text('النشاط'), subtitle: const Text('المتابعون والمتابَعون'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: uid)))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.block_outlined), title: const Text('الحظر'), subtitle: const Text('عرض الأشخاص الذين حظرتهم'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BlockedUsersPage(uid: uid)))),
+            ])),
+            Card(color: Colors.white, child: Column(children: [
+              ListTile(leading: const Icon(Icons.lightbulb_outline), title: const Text('صندوق الاقتراحات'), subtitle: const Text('أرسل اقتراحاً أو بلّغ عن مشكلة للمالك'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SuggestionPage(uid: uid)))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.info_outline), title: const Text('حول التطبيق'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutZunoPage()))),
+            ])),
+          ]);
+        },
+      ),
+    ),
+  );
+}
+
+class SuggestionPage extends StatefulWidget {
+  const SuggestionPage({super.key, required this.uid});
+  final String uid;
+  @override State<SuggestionPage> createState() => _SuggestionPageState();
+}
+class _SuggestionPageState extends State<SuggestionPage> {
+  final title = TextEditingController();
+  final body = TextEditingController();
+  String category = 'اقتراح';
+  bool sending = false;
+  @override void dispose() { title.dispose(); body.dispose(); super.dispose(); }
+  Future<void> send() async {
+    if (sending || body.text.trim().length < 5) return;
+    setState(() => sending = true);
+    try {
+      final user = await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).get();
+      await FirebaseFirestore.instance.collection('suggestions').add({
+        'userId': widget.uid,
+        'userName': (user.data()?['displayName'] ?? 'مستخدم ZUNO').toString(),
+        'category': category,
+        'title': title.text.trim(),
+        'body': body.text.trim(),
+        'status': 'new',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      title.clear(); body.clear();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل اقتراحك إلى صندوق المالك. شكراً لمساهمتك.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال الاقتراح. حاول مرة أخرى.')));
+    } finally { if (mounted) setState(() => sending = false); }
+  }
+  @override Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('صندوق الاقتراحات')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('رسالتك تصل إلى صندوق الاقتراحات المخصص لإدارة ZUNO.', style: TextStyle(height: 1.6)),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: category, decoration: const InputDecoration(labelText: 'نوع الرسالة'), items: const [
+          DropdownMenuItem(value: 'اقتراح', child: Text('اقتراح')),
+          DropdownMenuItem(value: 'مشكلة', child: Text('الإبلاغ عن مشكلة')),
+          DropdownMenuItem(value: 'شكوى', child: Text('شكوى')),
+        ], onChanged: (v) => setState(() => category = v ?? 'اقتراح')),
+        const SizedBox(height: 12),
+        TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان مختصر')),
+        const SizedBox(height: 12),
+        TextField(controller: body, minLines: 5, maxLines: 8, maxLength: 2000, decoration: const InputDecoration(labelText: 'اكتب رسالتك')),
+        const SizedBox(height: 12),
+        FilledButton.icon(onPressed: sending ? null : send, icon: const Icon(Icons.send), label: Text(sending ? 'جارٍ الإرسال...' : 'إرسال إلى المالك')),
+      ]),
+    ),
+  );
+}
+
+class PublicProfilePage extends StatelessWidget {
+  const PublicProfilePage({super.key, required this.uid, required this.viewerName, required this.personId});
+  final String uid, viewerName, personId;
+  Future<void> _block(BuildContext context) async {
+    try {
+      await FirebaseFirestore.instance.collection('blocks').doc('${uid}_${personId}').set({
+        'blockerId': uid, 'blockedId': personId, 'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حظر الحساب.')));
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر حظر الحساب.')));
+    }
+  }
+  @override Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(title: const Text('الملف الشخصي')),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('publicProfiles').doc(personId).snapshots(),
+        builder: (context, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.data!.exists) return const Center(child: Text('هذا الملف غير متاح.'));
+          final p = snap.data!.data()!;
+          final name = (p['displayName'] ?? 'مستخدم ZUNO').toString();
+          final avatar = (p['avatarUrl'] ?? '').toString();
+          final privateProfile = p['profileVisibility'] == 'friends';
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            const SizedBox(height: 18),
+            Center(child: CircleAvatar(radius: 48, backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null, child: avatar.startsWith('https://') ? null : const Icon(Icons.person, size: 42))),
+            const SizedBox(height: 12),
+            Text(name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+            if (!privateProfile && (p['nickname'] ?? '').toString().isNotEmpty) Text(p['nickname'].toString(), textAlign: TextAlign.center),
+            if (!privateProfile && (p['bio'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(p['bio'].toString(), textAlign: TextAlign.center)),
+            if (privateProfile) const Padding(padding: EdgeInsets.all(12), child: Text('هذا الملف خاص. بعض المعلومات والمنشورات غير متاحة.', textAlign: TextAlign.center)),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+              FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(myUid: uid, myName: viewerName, otherUid: personId, otherName: name))), icon: const Icon(Icons.message), label: const Text('مراسلة')),
+              OutlinedButton.icon(onPressed: () => _block(context), icon: const Icon(Icons.block), label: const Text('حظر')),
+              IconButton(tooltip: 'نسخ رابط الملف', onPressed: () async { await Clipboard.setData(ClipboardData(text: 'zuno://profile/${personId}')); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ رابط الملف.'))); }, icon: const Icon(Icons.link)),
+            ]),
+          ]);
+        },
+      ),
+    ),
+  );
 }
 
 class PrivacySettingsPage extends StatefulWidget {
@@ -1949,8 +2119,12 @@ class AdminDashboardPage extends StatelessWidget {
                 if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
                 return 0;
               });
-              if (items.isEmpty) return const Center(child: Text('لا توجد بلاغات مفتوحة حالياً.'));
+              if (items.isEmpty) return ListView(padding: const EdgeInsets.all(16), children: [
+                ListTile(leading: const Icon(Icons.lightbulb_outline), title: const Text('صندوق اقتراحات المستخدمين'), subtitle: const Text('مراجعة الرسائل الواردة من المستخدمين'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SuggestionsAdminPage(uid: uid)))),
+                const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد بلاغات مفتوحة حالياً.'))),
+              ]);
               return ListView(padding: const EdgeInsets.all(12), children: [
+                ListTile(leading: const Icon(Icons.lightbulb_outline), title: const Text('صندوق اقتراحات المستخدمين'), subtitle: const Text('مراجعة الرسائل الواردة من المستخدمين'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SuggestionsAdminPage(uid: uid)))),
                 Padding(padding: const EdgeInsets.all(6), child: Text('البلاغات المفتوحة: ${items.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                 for (final report in items)
                   Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1970,6 +2144,48 @@ class AdminDashboardPage extends StatelessWidget {
               ]);
             },
           );
+        },
+      ),
+    ),
+  );
+}
+
+class SuggestionsAdminPage extends StatelessWidget {
+  const SuggestionsAdminPage({super.key, required this.uid});
+  final String uid;
+  Future<void> _setStatus(BuildContext context, DocumentSnapshot<Map<String, dynamic>> doc, String status) async {
+    try {
+      await doc.reference.update({'status': status, 'reviewedAt': FieldValue.serverTimestamp()});
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحديث حالة الاقتراح.')));
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تحديث الاقتراح. تحقق من صلاحيات المالك وقواعد Firestore.')));
+    }
+  }
+  @override Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('اقتراحات المستخدمين')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('suggestions').orderBy('createdAt', descending: true).limit(100).snapshots(),
+        builder: (context, snap) {
+          if (snap.hasError) return const Center(child: Text('تعذر تحميل الاقتراحات. تحقق من نشر قواعد Firestore.'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.data!.docs.isEmpty) return const Center(child: Text('لا توجد اقتراحات واردة حالياً.'));
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            for (final doc in snap.data!.docs)
+              Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('${doc.data()['category'] ?? 'اقتراح'} • ${doc.data()['userName'] ?? 'مستخدم'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                if ((doc.data()['title'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(doc.data()['title'].toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text((doc.data()['body'] ?? '').toString())),
+                Text('الحالة: ${doc.data()['status'] ?? 'new'}', style: const TextStyle(color: Colors.black54)),
+                Wrap(spacing: 8, children: [
+                  TextButton(onPressed: () => _setStatus(context, doc, 'reviewed'), child: const Text('تمت المراجعة')),
+                  TextButton(onPressed: () => _setStatus(context, doc, 'planned'), child: const Text('مخطط')),
+                  TextButton(onPressed: () => _setStatus(context, doc, 'completed'), child: const Text('تم التنفيذ')),
+                  TextButton(onPressed: () => _setStatus(context, doc, 'declined'), child: const Text('مرفوض')),
+                ]),
+              ]))),
+          ]);
         },
       ),
     ),
@@ -2192,7 +2408,7 @@ class _SearchPageState extends State<SearchPage> {
             autofocus: true,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'ابحث عن أشخاص أو منشورات...',
+              hintText: 'ابحث عن أشخاص أو منشورات أو الصق رابط الملف/المعرّف...',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _query.text.isEmpty ? null : IconButton(
                 icon: const Icon(Icons.close),
@@ -2214,7 +2430,8 @@ class _SearchPageState extends State<SearchPage> {
                 final term = _term;
                 final people = userSnap.data!.docs.where((d) {
                   final name = (d.data()['displayName'] ?? '').toString().toLowerCase();
-                  return d.id != widget.uid && term.isNotEmpty && name.contains(term);
+                  final linkId = term.startsWith('zuno://profile/') ? term.substring('zuno://profile/'.length) : term;
+                  return d.id != widget.uid && term.isNotEmpty && (name.contains(term) || d.id.toLowerCase() == linkId);
                 }).toList();
                 final posts = postSnap.data!.docs.where((d) {
                   final data = d.data();
@@ -2272,9 +2489,8 @@ class _SearchPageState extends State<SearchPage> {
                             PopupMenuItem(value: 'report', child: Text('الإبلاغ عن المستخدم')),
                           ],
                         ),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
-                          myUid: widget.uid, myName: widget.userName, otherUid: person.id,
-                          otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfilePage(
+                          uid: widget.uid, viewerName: widget.userName, personId: person.id,
                         ))),
                       ),
                   ],
