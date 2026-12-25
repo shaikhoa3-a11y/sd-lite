@@ -113,3 +113,12 @@ This checklist distinguishes code already present from launch blockers that requ
 - Restricted public profile documents to the explicitly supported public visibility mode; private contact fields such as email and phone are rejected by the public-profile allowlist.
 - Added emulator regression tests for these cases. Run #5 passed before these additions; follow-up Firestore Rules CI runs #6–#8 were started by the commits and must be checked for final conclusions before treating this follow-up as validated.
 - No production Firestore rules deployment was performed. The first owner bootstrap, manual rules publication, end-to-end multi-account checks, account deletion, media upload, background push, production signing, and store submission remain external or unfinished release gates.
+
+
+## Additional authorization hardening batch (2026-12-25)
+- Comment and reply creation now allow only the supported author/body/timestamp fields; authorship and metadata cannot be rewritten because comment/reply editing is not exposed in the client.
+- Message receipt updates now require the authenticated recipient to append only their own read/delivery receipt, without removing existing recipients or changing another user's receipt.
+- Block, report, and notification creation now use explicit field allowlists and server timestamps. Notifications between a blocked pair are rejected, and mention notifications still honor the recipient's tagging preference.
+- Emulator regression tests were added for forged authorship, receipt tampering, forged reports/blocks/notifications, extra fields, and notifications to blocked users.
+- These latest rules and tests are committed to `zuno-final-batch`; their CI runs must complete successfully before this batch is considered validated. Production Firebase rules have not been deployed.
+- Account deletion remains unimplemented. A safe implementation requires a trusted server-side deletion/cascade process for nested subcollections and Firebase Authentication; do not emulate this with a client-side delete of the user document.
