@@ -584,46 +584,55 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   Widget feed() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
     stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').snapshots(),
-    builder: (context, snapshot) {
-      final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(snapshot.data?.docs ?? const []);
-      docs.sort((a, b) {
-        final av = a.data()['createdAt'];
-        final bv = b.data()['createdAt'];
-        final at = av is Timestamp ? av.millisecondsSinceEpoch : 0;
-        final bt = bv is Timestamp ? bv.millisecondsSinceEpoch : 0;
-        return bt.compareTo(at);
-      });
-      return ListView(padding: EdgeInsets.zero, children: [
-        Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            CircleAvatar(radius: 21, backgroundColor: navy, child: Text(widget.user.isNotEmpty ? widget.user.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            const SizedBox(width: 10), Expanded(child: InkWell(onTap: addPost, borderRadius: BorderRadius.circular(24), child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), decoration: BoxDecoration(border: Border.all(color: Colors.black12), borderRadius: BorderRadius.circular(24)), child: const Text('بم تفكر؟', style: TextStyle(color: Colors.black54, fontSize: 15))))),
-            IconButton(onPressed: addPost, icon: const Icon(Icons.edit_note, color: Colors.green)),
-          ]),
-          const Divider(height: 22),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            _quickAction(Icons.videocam, 'بث مباشر', Colors.red, () => info('بث مباشر','هذه الميزة ستضاف لاحقاً.')),
-            _quickAction(Icons.edit, 'منشور', Colors.green, addPost),
-            _quickAction(Icons.emoji_emotions, 'شعور', Colors.orange, () => info('شعور','هذه الميزة ستضاف لاحقاً.')),
-          ]),
-        ])),
-        const SizedBox(height: 8),
-        Container(color: Colors.white, padding: const EdgeInsets.only(top: 12, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: Text('القصص', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-          const SizedBox(height: 10), _storiesStrip(),
-        ])),
-        const SizedBox(height: 8),
-        Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 13, 14, 8), child: const Text('آخر المنشورات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-        if (snapshot.connectionState == ConnectionState.waiting && docs.isEmpty)
-          const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
-        else if (snapshot.hasError)
-          const Padding(padding: EdgeInsets.all(20), child: Text('تعذر تحميل المنشورات. راجع قواعد Firestore واتصال الإنترنت.', textAlign: TextAlign.center))
-        else if (docs.isEmpty)
-          const Padding(padding: EdgeInsets.all(24), child: Text('لا توجد منشورات بعد. كن أول من يشارك!', textAlign: TextAlign.center))
-        else
-          for (final doc in docs) _postCard(doc),
-      ]);
-    },
+    builder: (context, publicSnapshot) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      // Firestore rules allow authors to read their own posts, including onlyMe posts.
+      stream: FirebaseFirestore.instance.collection('posts').where('authorId', isEqualTo: widget.uid).snapshots(),
+      builder: (context, ownSnapshot) {
+        final byId = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+        for (final doc in publicSnapshot.data?.docs ?? const []) { byId[doc.id] = doc; }
+        for (final doc in ownSnapshot.data?.docs ?? const []) { byId[doc.id] = doc; }
+        final docs = byId.values.toList();
+        docs.sort((a, b) {
+          final av = a.data()['createdAt'];
+          final bv = b.data()['createdAt'];
+          final at = av is Timestamp ? av.millisecondsSinceEpoch : 0;
+          final bt = bv is Timestamp ? bv.millisecondsSinceEpoch : 0;
+          return bt.compareTo(at);
+        });
+        final loading = publicSnapshot.connectionState == ConnectionState.waiting || ownSnapshot.connectionState == ConnectionState.waiting;
+        final hasError = publicSnapshot.hasError || ownSnapshot.hasError;
+        return ListView(padding: EdgeInsets.zero, children: [
+          Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(radius: 21, backgroundColor: navy, child: Text(widget.user.isNotEmpty ? widget.user.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+              const SizedBox(width: 10), Expanded(child: InkWell(onTap: addPost, borderRadius: BorderRadius.circular(24), child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), decoration: BoxDecoration(border: Border.all(color: Colors.black12), borderRadius: BorderRadius.circular(24)), child: const Text('بم تفكر؟', style: TextStyle(color: Colors.black54, fontSize: 15))))),
+              IconButton(onPressed: addPost, icon: const Icon(Icons.edit_note, color: Colors.green)),
+            ]),
+            const Divider(height: 22),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+              _quickAction(Icons.videocam, 'بث مباشر', Colors.red, () => info('بث مباشر','هذه الميزة ستضاف لاحقاً.')),
+              _quickAction(Icons.edit, 'منشور', Colors.green, addPost),
+              _quickAction(Icons.emoji_emotions, 'شعور', Colors.orange, () => info('شعور','هذه الميزة ستضاف لاحقاً.')),
+            ]),
+          ])),
+          const SizedBox(height: 8),
+          Container(color: Colors.white, padding: const EdgeInsets.only(top: 12, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: Text('القصص', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            const SizedBox(height: 10), _storiesStrip(),
+          ])),
+          const SizedBox(height: 8),
+          Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(14, 13, 14, 8), child: const Text('آخر المنشورات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+          if (loading && docs.isEmpty)
+            const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+          else if (hasError)
+            const Padding(padding: EdgeInsets.all(20), child: Text('تعذر تحميل المنشورات. راجع قواعد Firestore واتصال الإنترنت.', textAlign: TextAlign.center))
+          else if (docs.isEmpty)
+            const Padding(padding: EdgeInsets.all(24), child: Text('لا توجد منشورات بعد. كن أول من يشارك!', textAlign: TextAlign.center))
+          else
+            for (final doc in docs) _postCard(doc),
+        ]);
+      },
+    ),
   );
   Widget _storiesStrip() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
     stream: FirebaseFirestore.instance.collection('stories').where('expiresAt', isGreaterThan: Timestamp.now()).orderBy('expiresAt').snapshots(),
@@ -1202,19 +1211,26 @@ class PrivacySettingsPage extends StatefulWidget {
 }
 class _PrivacySettingsPageState extends State<PrivacySettingsPage>{
   late String profileVisibility,defaultAudience,friendRequests; bool allowTags=true;
-  @override void initState(){super.initState();profileVisibility=(widget.initial['profileVisibility']??'public').toString();defaultAudience=(widget.initial['defaultPostAudience']??'public').toString();friendRequests=(widget.initial['friendRequestPrivacy']??'everyone').toString();allowTags=widget.initial['allowTagging']!=false;}
+  @override void initState(){
+    super.initState();
+    // Do not expose privacy choices that are not yet enforced end-to-end.
+    profileVisibility='public';
+    defaultAudience=(widget.initial['defaultPostAudience']=='onlyMe')?'onlyMe':'public';
+    friendRequests='everyone';
+    allowTags=widget.initial['allowTagging']!=false;
+  }
   Future<void> save()async{final data={'profileVisibility':profileVisibility,'defaultPostAudience':defaultAudience,'friendRequestPrivacy':friendRequests,'allowTagging':allowTags,'updatedAt':FieldValue.serverTimestamp()};try{await FirebaseFirestore.instance.collection('users').doc(widget.uid).set(data,SetOptions(merge:true));await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).set({'profileVisibility':profileVisibility,'allowTagging':allowTags,'updatedAt':FieldValue.serverTimestamp()},SetOptions(merge:true));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ إعدادات الخصوصية.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر حفظ الإعدادات.')));}}
   @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('الإعدادات والخصوصية')),body:ListView(padding:const EdgeInsets.all(16),children:[
     const Text('خصوصية الملف الشخصي',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
     RadioListTile<String>(value:'public',groupValue:profileVisibility,title:const Text('عام'),subtitle:const Text('يمكن للمستخدمين المسجلين مشاهدة ملفك العام'),onChanged:(v)=>setState(()=>profileVisibility=v!)),
-    RadioListTile<String>(value:'friends',groupValue:profileVisibility,title:const Text('الأصدقاء فقط'),onChanged:(v)=>setState(()=>profileVisibility=v!)),
+    RadioListTile<String>(value:'friends',groupValue:profileVisibility,title:const Text('الأصدقاء فقط (قريباً)'),subtitle:const Text('سيُتاح هذا الخيار بعد استكمال واختبار صلاحيات الأصدقاء.'),onChanged:null),
     const Divider(),const Text('الجمهور الافتراضي للمنشورات',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
     RadioListTile<String>(value:'public',groupValue:defaultAudience,title:const Text('عام'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
-    RadioListTile<String>(value:'friends',groupValue:defaultAudience,title:const Text('الأصدقاء'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
+    RadioListTile<String>(value:'friends',groupValue:defaultAudience,title:const Text('الأصدقاء (قريباً)'),subtitle:const Text('هذا الجمهور غير متاح حالياً حتى تكتمل قواعده.'),onChanged:null),
     RadioListTile<String>(value:'onlyMe',groupValue:defaultAudience,title:const Text('أنا فقط'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
     const Divider(),const Text('طلبات الصداقة',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
     RadioListTile<String>(value:'everyone',groupValue:friendRequests,title:const Text('الجميع'),onChanged:(v)=>setState(()=>friendRequests=v!)),
-    RadioListTile<String>(value:'friendsOfFriends',groupValue:friendRequests,title:const Text('أصدقاء الأصدقاء'),onChanged:(v)=>setState(()=>friendRequests=v!)),
+    RadioListTile<String>(value:'friendsOfFriends',groupValue:friendRequests,title:const Text('أصدقاء الأصدقاء (قريباً)'),subtitle:const Text('سيُتاح بعد إضافة تحقق موثوق من شبكة الصداقة.'),onChanged:null),
     SwitchListTile(value:allowTags,title:const Text('السماح بالإشارة إليّ'),onChanged:(v)=>setState(()=>allowTags=v)),
     const SizedBox(height:12),FilledButton(onPressed:save,child:const Text('حفظ الإعدادات')),
   ])));
