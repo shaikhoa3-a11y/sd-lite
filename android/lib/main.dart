@@ -1242,6 +1242,68 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     controller.dispose();
   }
 
+  Future<void> _showPostEngagement(String postId) async {
+    try {
+      final post = FirebaseFirestore.instance.collection('posts').doc(postId);
+      final results = await Future.wait([
+        post.collection('likes').get(),
+        post.collection('reactions').get(),
+      ]);
+      final ids = <String>{
+        ...results[0].docs.map((d) => d.id),
+        ...results[1].docs.map((d) => d.id),
+      }.toList();
+      if (!mounted) return;
+      if (ids.isEmpty) {
+        info('التفاعلات', 'لا توجد تفاعلات حتى الآن.');
+        return;
+      }
+      final profiles = await Future.wait(ids.map((id) =>
+          FirebaseFirestore.instance.collection('publicProfiles').doc(id).get()));
+      if (!mounted) return;
+      final names = <String, String>{
+        for (var i = 0; i < ids.length; i++)
+          ids[i]: (profiles[i].data()?['displayName'] ?? 'مستخدم ZUNO').toString(),
+      };
+      final reactionById = {
+        for (final d in results[1].docs)
+          d.id: (d.data()['emoji'] ?? '❤️').toString(),
+      };
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * .65,
+              child: Column(children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('الأشخاص الذين تفاعلوا',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+                Expanded(child: ListView(children: [
+                  for (final id in ids)
+                    ListTile(
+                      leading: CircleAvatar(child: Text(
+                        names[id]!.isNotEmpty ? names[id]!.characters.first : '؟')),
+                      title: Text(names[id]!),
+                      trailing: Text(reactionById[id] ?? '👍',
+                          style: const TextStyle(fontSize: 20)),
+                    ),
+                ])),
+              ]),
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) info('تعذر تحميل التفاعلات',
+          'تحقق من اتصال الإنترنت وصلاحيات قراءة المنشور.');
+    }
+  }
+
   Widget _postCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final p = doc.data();
     final postId = doc.id;
@@ -1314,7 +1376,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments').snapshots(),
         builder: (context, commentsSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('shares').snapshots(),
-          builder: (context, sharesSnap) => Row(children: [
+          builder: (context, sharesSnap) => InkWell(
+            onTap: () => _showPostEngagement(postId),
+            borderRadius: BorderRadius.circular(8),
+            child: Row(children: [
             const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5),
             Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
             if (reactionDocs.isNotEmpty) ...[
@@ -1330,6 +1395,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             const SizedBox(width: 12),
             Text('${sharesSnap.data?.docs.length ?? 0} مشاركة', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           ]),
+          ),
         ),
       ),
       const Divider(height: 18),
@@ -1435,7 +1501,25 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
           Container(height: 190, width: double.infinity, color: const Color(0xFFDCE5E1), child: cover.startsWith('https://') ? Image.network(cover, fit: BoxFit.cover, errorBuilder: (_,__,___)=>const Center(child: Icon(Icons.image_outlined,size:48))) : const Center(child: Icon(Icons.photo_camera_back_outlined,size:48,color: navy))),
-          Positioned(bottom: -48, child: CircleAvatar(radius: 53, backgroundColor: Colors.white, child: CircleAvatar(radius: 48, backgroundColor: navy, backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null, child: avatar.startsWith('https://') ? null : Text(displayName.isNotEmpty ? displayName.characters.first : 'ش', style: const TextStyle(fontSize: 38,color: Colors.white,fontWeight: FontWeight.bold))))),
+          Positioned(top: 10, left: 10, child: Material(
+            color: Colors.white.withOpacity(.94), shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: 'تغيير صورة الغلاف',
+              onPressed: () => _editProfile(data),
+              icon: const Icon(Icons.camera_alt_outlined, color: navy),
+            ),
+          )),
+          Positioned(bottom: -48, child: Stack(clipBehavior: Clip.none, children: [
+            CircleAvatar(radius: 53, backgroundColor: Colors.white, child: CircleAvatar(radius: 48, backgroundColor: navy, backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null, child: avatar.startsWith('https://') ? null : Text(displayName.isNotEmpty ? displayName.characters.first : 'ش', style: const TextStyle(fontSize: 38,color: Colors.white,fontWeight: FontWeight.bold)))),
+            Positioned(bottom: 0, right: 0, child: Material(
+              color: Colors.white, shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: 'تغيير الصورة الشخصية',
+                onPressed: () => _editProfile(data),
+                icon: const Icon(Icons.camera_alt, size: 19, color: navy),
+              ),
+            )),
+          ])),
         ]),
         const SizedBox(height: 58),
         Text(displayName,textAlign:TextAlign.center,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
@@ -1443,11 +1527,15 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         if ((data['bio'] ?? '').toString().isNotEmpty) Padding(padding:const EdgeInsets.fromLTRB(22,8,22,0),child:Text(data['bio'].toString(),textAlign:TextAlign.center)),
         if (hobbies.isNotEmpty) Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Wrap(alignment:WrapAlignment.center,spacing:6,runSpacing:4,children:[for(final h in hobbies) Chip(label:Text(h),visualDensity:VisualDensity.compact)])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-          _profileCount('الأصدقاء',FirebaseFirestore.instance.collection('friendships').where('members',arrayContains:widget.uid)),
-          _profileCount('المتابعون',FirebaseFirestore.instance.collection('follows').where('followingId',isEqualTo:widget.uid)),
-          _profileCount('يتابع',FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:widget.uid)),
+          _profileCount('الأصدقاء',FirebaseFirestore.instance.collection('friendships').where('members',arrayContains:widget.uid),onTap:()=>setState(()=>tab=1)),
+          _profileCount('المتابعون',FirebaseFirestore.instance.collection('follows').where('followingId',isEqualTo:widget.uid),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
+          _profileCount('يتابع',FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:widget.uid),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
         ])),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Row(children:[
+          Expanded(child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
+          const SizedBox(width:8),
+          Expanded(child:OutlinedButton.icon(onPressed:_addStory,icon:const Icon(Icons.add_circle_outline),label:const Text('إضافة قصة'))),
+        ])),
         Card(color:Colors.white,margin:const EdgeInsets.fromLTRB(14,12,14,4),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           const Text('التفاصيل الشخصية',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
           const SizedBox(height:8),
@@ -1634,7 +1722,22 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget _profileDetail(IconData icon,String label,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,size:19,color:Colors.black54),const SizedBox(width:9),Text('$label: ',style:const TextStyle(fontWeight:FontWeight.w700)),Expanded(child:Text(value))]));
-  Widget _profileCount(String label, Query<Map<String,dynamic>> query) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:query.snapshots(),builder:(context,s)=>Column(children:[Text('${s.data?.docs.length ?? 0}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:Colors.black54,fontSize:12))]));
+  Widget _profileCount(String label, Query<Map<String,dynamic>> query, {VoidCallback? onTap}) =>
+      StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+        stream: query.snapshots(),
+        builder: (context, s) => InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: Column(children: [
+              Text('${s.data?.docs.length ?? 0}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(label, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            ]),
+          ),
+        ),
+      );
 }
 
 class PrivacySettingsPage extends StatefulWidget {
