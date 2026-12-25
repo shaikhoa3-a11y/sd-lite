@@ -1278,6 +1278,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           SwitchListTile(secondary:const Icon(Icons.visibility_outlined),title:const Text('إظهار حالة الظهور'),subtitle:Text(show?'يمكن للآخرين معرفة أنك متصل وآخر ظهورك':'حالة ظهورك مخفية'),value:show,onChanged:_updatePresence),
           ListTile(leading:const Icon(Icons.people_outline),title:const Text('المتابعون والمتابَعون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
           ListTile(leading:const Icon(Icons.block_outlined),title:const Text('المستخدمون المحظورون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BlockedUsersPage(uid:widget.uid)))),
+          ListTile(leading:const Icon(Icons.support_agent_outlined),title:const Text('مركز المساعدة والإبلاغ عن مشكلة'),subtitle:const Text('أرسل مشكلة وتابع حالة طلبك'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SupportCenterPage(uid:widget.uid)))),
           ListTile(leading:const Icon(Icons.info_outline),title:const Text('حول تطبيق ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AboutZunoPage()))),
           ListTile(leading:const Icon(Icons.badge_outlined),title:const Text('معرّف حسابك'),subtitle:Text(widget.uid,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()async{await Clipboard.setData(ClipboardData(text:widget.uid));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ معرّف الحساب.')));}),
           StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),builder:(context,a)=>a.data?.exists==true?ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('لوحة إدارة ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminDashboardPage(uid:widget.uid)))):const SizedBox.shrink()),
@@ -1613,6 +1614,78 @@ class BlockedUsersPage extends StatelessWidget {
   );
 }
 
+class SupportCenterPage extends StatefulWidget {
+  const SupportCenterPage({super.key, required this.uid});
+  final String uid;
+  @override
+  State<SupportCenterPage> createState() => _SupportCenterPageState();
+}
+class _SupportCenterPageState extends State<SupportCenterPage> {
+  final subject = TextEditingController();
+  final details = TextEditingController();
+  String category = 'technical';
+  bool sending = false;
+  @override
+  void dispose() { subject.dispose(); details.dispose(); super.dispose(); }
+  Future<void> submit() async {
+    if (sending || subject.text.trim().length < 4 || details.text.trim().length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب عنواناً واضحاً وتفاصيل لا تقل عن 10 أحرف.')));
+      return;
+    }
+    setState(() => sending = true);
+    try {
+      await FirebaseFirestore.instance.collection('supportTickets').add({
+        'userId': widget.uid, 'subject': subject.text.trim(), 'details': details.text.trim(),
+        'category': category, 'status': 'open', 'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      subject.clear(); details.clear();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال طلبك. يمكنك متابعة حالته هنا.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال الطلب. حاول مجدداً.')));
+    } finally { if (mounted) setState(() => sending = false); }
+  }
+  String statusLabel(String value) => switch (value) {
+    'in_progress' => 'قيد المعالجة', 'resolved' => 'تم الحل', 'closed' => 'مغلق', _ => 'مفتوح'
+  };
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(appBar: AppBar(title: const Text('مركز المساعدة')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('إرسال مشكلة أو اقتراح', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(value: category, decoration: const InputDecoration(labelText: 'نوع الطلب'),
+          items: const [DropdownMenuItem(value: 'technical', child: Text('مشكلة تقنية')), DropdownMenuItem(value: 'account', child: Text('مشكلة حساب')), DropdownMenuItem(value: 'suggestion', child: Text('اقتراح أو تحسين'))],
+          onChanged: sending ? null : (v) { if (v != null) setState(() => category = v); }),
+        TextField(controller: subject, maxLength: 100, decoration: const InputDecoration(labelText: 'عنوان المشكلة')),
+        TextField(controller: details, minLines: 3, maxLines: 6, maxLength: 2000, decoration: const InputDecoration(labelText: 'اشرح المشكلة أو الاقتراح')),
+        FilledButton(onPressed: sending ? null : submit, child: sending ? const CircularProgressIndicator() : const Text('إرسال الطلب')),
+        const Divider(height: 32),
+        const Text('طلباتي السابقة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('supportTickets').where('userId', isEqualTo: widget.uid).snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return const Text('تعذر تحميل طلباتك حالياً.');
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            final docs = [...snapshot.data!.docs]..sort((a,b) {
+              final av=a.data()['createdAt'], bv=b.data()['createdAt'];
+              if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
+              return 0;
+            });
+            if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(12), child: Text('لم ترسل أي طلبات بعد.'));
+            return Column(children: [for (final doc in docs) Card(child: ListTile(
+              title: Text((doc.data()['subject'] ?? 'طلب مساعدة').toString()),
+              subtitle: Text((doc.data()['adminReply'] ?? doc.data()['details'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis),
+              trailing: Chip(label: Text(statusLabel((doc.data()['status'] ?? 'open').toString()))),
+            ))]);
+          },
+        ),
+      ]),
+    ),
+  );
+}
+
 class AdminDashboardPage extends StatelessWidget {
   const AdminDashboardPage({super.key, required this.uid});
   final String uid;
@@ -1673,6 +1746,25 @@ class AdminDashboardPage extends StatelessWidget {
                       TextButton(onPressed: () => _review(context, report, 'dismissed'), child: const Text('رفض البلاغ')),
                     ]),
                   ]))),
+                const Padding(padding: EdgeInsets.fromLTRB(6, 20, 6, 6), child: Text('مشاكل وطلبات المستخدمين', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance.collection('supportTickets').where('status', isEqualTo: 'open').snapshots(),
+                  builder: (context, tickets) {
+                    if (tickets.hasError) return const Text('تعذر تحميل طلبات الدعم.');
+                    if (!tickets.hasData) return const Center(child: CircularProgressIndicator());
+                    if (tickets.data!.docs.isEmpty) return const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد طلبات دعم مفتوحة.'));
+                    return Column(children: [for (final ticket in tickets.data!.docs)
+                      Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text((ticket.data()['subject'] ?? 'طلب مساعدة').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text((ticket.data()['details'] ?? '').toString()),
+                        Text('المستخدم: ${ticket.data()['userId'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                        Wrap(spacing: 8, children: [
+                          OutlinedButton(onPressed: () async { try { await ticket.reference.update({'status':'in_progress','updatedAt':FieldValue.serverTimestamp()}); } catch (_) { if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تحديث الطلب.'))); } }, child: const Text('قيد المعالجة')),
+                          FilledButton.tonal(onPressed: () async { try { await ticket.reference.update({'status':'resolved','updatedAt':FieldValue.serverTimestamp()}); } catch (_) { if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر إغلاق الطلب.'))); } }, child: const Text('تم الحل')),
+                        ]),
+                      ])))]);
+                  },
+                ),
               ]);
             },
           );
