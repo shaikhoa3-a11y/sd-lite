@@ -150,3 +150,14 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - Remaining external prerequisites: create a Supabase Free project and run `backend/database/supabase_setup.sql`; configure the Supabase Session Pooler connection string and Firebase service-account JSON directly in Render's Environment settings; resolve Render's payment-information gate without selecting a paid plan; then deploy and verify `/health` and authenticated `/api/auth/session`.
 - Do not use Render Free Postgres for user data: its current free databases expire after 30 days. Supabase Free currently provides 500 MB Postgres but may pause projects after a week of low activity. Render Free web services sleep after 15 minutes without inbound traffic.
 - This integration currently establishes identity and API authorization. Flutter social features still primarily use Firestore; full migration of feed, posts, comments, reports, media, and admin workflows to the backend remains a separate staged task.
+
+
+## Update: Supabase Free Edge session integration (2026-12-25)
+- Reused the existing Supabase project `txximsjxldrnepsfomur`.
+- Created the initial nine backend tables; deployed `zuno-session` Edge Function (ACTIVE v1) for Firebase ID token validation and backend identity sync.
+- Enabled RLS on all nine backend tables and revoked direct PUBLIC/anon/authenticated table and sequence privileges. Verified those public roles cannot SELECT the tables.
+- Added repeatable migration `006_lock_down_public_tables.sql` to the backend migration runner and consolidated Supabase setup SQL.
+- Android now defaults to the Supabase Edge Function endpoint and calls `/zuno-session` after Firebase login. This is not a full migration of the social API; social data remains Firestore-driven.
+- Live authenticated function call has not been exercised with a real Firebase account in this environment. Do not claim end-to-end production readiness yet.
+- Render's direct free-service creation was rejected with HTTP 402 requesting payment information; no service was created and no paid resource was provisioned.
+- Outstanding release gates: verify current CI on latest branch head; authenticated Edge Function integration test; migrate/verify remaining backend routes if required; complete account deletion and privacy policy; establish Super Admin owner record; configure a valid Android upload keystore and produce a signed, verified AAB/APK; complete device testing and Play Console review.
