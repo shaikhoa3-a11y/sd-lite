@@ -1,0 +1,86 @@
+# ZUNO Final Release Plan
+
+Last verified: 2026-12-25
+Development branch: `zuno-final-batch`
+Verified development build: GitHub Actions run #70 (ID `51695431024`)
+Verified commit: `a523078cddb0b64244dd52d3308c258dc5b6b13e`
+Artifact: `zuno-debug-apk` (debug only; not a production release)
+
+## Release policy
+
+Do not call a build "final" or "production-ready" until every critical gate below is implemented and tested. A successful Flutter analyze and debug APK build prove compilation only; they do not prove Firebase rules, multi-account behavior, background delivery, data deletion, or Play compliance.
+
+Keep:
+- Android application ID: `com.shaikho.sd_lite`
+- Firebase project: `sd-lite-911b9`
+- Firebase Spark plan only
+- Email/password authentication with email verification
+- Developer credit: Shaikho | شيخو
+
+Do not enable Blaze, add paid services, change the package ID/project, or commit signing keys/secrets.
+
+## Phase 1 — privacy and authorization (release blocker)
+
+- [ ] Enforce profile visibility in every profile/search/friend/follower lookup.
+- [ ] Implement a real friends-only post audience, or remove that choice until it is enforced. Current post rules accept only `public` and `onlyMe`.
+- [ ] Ensure owners can see their own `onlyMe` posts without exposing them to other accounts.
+- [ ] Enforce friend-request privacy (`everyone` / `friendsOfFriends`) in writes and rules.
+- [ ] Enforce tagging preference in the post flow and rules; test legacy profiles and disabled recipients.
+- [ ] Decide story audience and enforce it; current story reads are available to all signed-in users.
+- [ ] Review conversation creation/member changes and group role changes against unauthorized member injection.
+- [ ] Test rules with at least two normal users, a blocked pair, a group owner, a moderator, and an admin.
+- [ ] Publish the final reviewed `firestore.rules` once through the project owner's Firebase Console.
+
+## Phase 2 — product completeness
+
+- [ ] Finish and test post create/edit/delete/audience behavior.
+- [ ] Finish story create/view/delete and expiry behavior.
+- [ ] Test comments, replies, reactions, and notifications.
+- [ ] Finish group moderator capabilities (member removal, moderation actions, and clearly defined permissions) or explicitly scope moderators to the features actually implemented.
+- [ ] Verify direct and group chat membership, edits/deletes, delivery/read state, offline behavior, and blocked-user behavior.
+- [ ] Make mention labels navigable to profiles and test the maximum selection and recipient preference.
+- [ ] Add proper empty/error/loading states and handle Firestore indexes and permission errors.
+
+## Phase 3 — account lifecycle and user data
+
+- [ ] Implement a verified account/data deletion process covering top-level documents and nested subcollections; do not claim deletion until all owned data paths are covered.
+- [ ] Implement password reset and verify email change/re-authentication flows where supported.
+- [ ] Define data retention and support/contact handling.
+- [ ] Verify private fields (phone, birthday, alternate email) remain in owner-only documents.
+
+## Phase 4 — media and notifications within Spark constraints
+
+- [ ] Do not use Firebase Storage on Spark or enable Blaze.
+- [ ] Choose and security-review a free external media host before enabling image/video uploads; until then, keep media upload unavailable and clearly label URL-only profile media.
+- [ ] Keep Firestore in-app notifications as the verified baseline.
+- [ ] Configure and test background push only if a free, secure provider path is available without exposing credentials in the client. Otherwise document it as deferred; do not claim FCM is active.
+- [ ] Treat presence as lifecycle-based, not a guaranteed heartbeat; verify delivery/read indicators on multiple devices.
+
+## Phase 5 — localization, accessibility, and QA
+
+- [ ] Complete English translations and verify Arabic RTL / English LTR.
+- [ ] Run static analysis, widget/unit tests, and Firestore rules tests.
+- [ ] Run real-device, multi-account test matrix covering registration, email verification, feed, privacy, stories, interactions, friends, blocks, groups, messages, notifications, reports, admin, logout, and account deletion.
+- [ ] Fix all critical/high defects and rerun CI from the exact release commit.
+
+## Phase 6 — production signing and store launch
+
+- [ ] Owner configures a production keystore and passwords in secure GitHub Actions secrets or another secure signing environment; never send or commit them in chat/repository.
+- [ ] Add a signed release build path and verify both release APK and Play AAB.
+- [ ] Publish a complete public privacy policy and provide a real support contact.
+- [ ] Complete Play Console app access, Data safety, content rating, target SDK, screenshots, description, and developer account details.
+- [ ] Confirm the public Google Play developer display name in Play Console; in-app credit does not set the store developer name.
+- [ ] Install and smoke-test the signed release build before staged rollout.
+
+## Current verified status
+
+- [x] Development branch #70 compiled successfully; Flutter analyze, debug APK build, and artifact upload succeeded.
+- [x] Post mention picker and Firestore in-app mention notifications are present in the development branch.
+- [x] Initial owner/member role metadata and owner-managed moderator assignment are present.
+- [ ] This is not a final release: current artifact is a debug APK.
+- [ ] Privacy settings are not fully enforced end-to-end.
+- [ ] Firebase Storage/media uploads and FCM background push are not configured.
+- [ ] Account/data deletion and full localization are not verified.
+- [ ] Production signing, Play listing, and real-device multi-account QA are not complete.
+
+**Release decision: NOT READY for public launch.**
