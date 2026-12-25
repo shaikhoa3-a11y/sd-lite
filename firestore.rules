@@ -23,7 +23,10 @@ service cloud.firestore {
       // Account data is private to its owner; moderators may inspect it for support and safety.
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if signedIn() && request.auth.uid == userId;
-      allow update: if (signedIn() && request.auth.uid == userId)
+      allow update: if (signedIn() && request.auth.uid == userId
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'isSuspended', 'suspensionReason', 'suspendedAt', 'suspendedBy'
+          ]))
         || (isAdmin()
           && !exists(/databases/$(database)/documents/admins/$(userId))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
