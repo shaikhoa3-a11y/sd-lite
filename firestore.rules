@@ -5,6 +5,11 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function isSuperAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin';
+    }
     function canReadPost(postId) {
       let post = get(/databases/$(database)/documents/posts/$(postId)).data;
       return signedIn() && (
@@ -166,10 +171,32 @@ service cloud.firestore {
     }
 
     match /admins/{adminUid} {
-      // Admin membership is provisioned only by a trusted project owner through Firebase Console.
-      // Client apps can never grant themselves administrative access.
-      allow read: if signedIn() && request.auth.uid == adminUid;
-      allow write: if false;
+      // The first super_admin is bootstrapped manually in Firebase Console.
+      // Only an existing super_admin may manage ordinary admin memberships.
+      // Client-side self-promotion and deletion/demotion of the owner are forbidden.
+      allow get: if signedIn() && (request.auth.uid == adminUid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'role', 'createdAt', 'createdBy'])
+        && request.resource.data.uid == adminUid
+        && request.resource.data.role == 'admin'
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isSuperAdmin()
+        && resource.data.role != 'super_admin'
+        && request.resource.data.role == 'admin'
+        && request.resource.data.uid == adminUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'updatedAt', 'updatedBy']);
+      allow delete: if isSuperAdmin() && resource.data.role == 'admin';
+    }
+
+    match /adminAudit/{eventId} {
+      allow read: if isSuperAdmin();
+      allow create: if isSuperAdmin()
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.action in ['admin_created', 'admin_updated', 'admin_removed']
+        && request.resource.data.targetId is string
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
 
     match /reports/{reportId} {
