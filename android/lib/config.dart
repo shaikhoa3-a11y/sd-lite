@@ -20,8 +20,8 @@ class AppConfig {
         uri.userInfo.isEmpty &&
         !uri.hasQuery &&
         !uri.hasFragment &&
-        !value.contains('\\\\') &&
-        !RegExp(r'[\\u007f-\\u009f]').hasMatch(value) &&
+        !value.contains(String.fromCharCode(92)) &&
+        !RegExp(r'[\u007f-\u009f]').hasMatch(value) &&
         value.codeUnits.every((unit) => unit > 0x20);
   }
 
