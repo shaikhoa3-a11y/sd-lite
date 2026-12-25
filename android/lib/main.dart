@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
+const developerName = 'Shaikho | شيخو';
 String relativeTime(dynamic value) {
   if (value is! Timestamp) return 'الآن';
   final d = DateTime.now().difference(value.toDate());
@@ -77,7 +78,18 @@ class _AuthGateState extends State<AuthGate> {
     future: _session,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return const Scaffold(
+          backgroundColor: Colors.white,
+          body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(radius: 34, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 34)),
+            SizedBox(height: 14),
+            Text('ZUNO', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
+            SizedBox(height: 4),
+            Text('Developed by Shaikho | شيخو', style: TextStyle(fontSize: 12, color: Colors.black54)),
+            SizedBox(height: 18),
+            CircularProgressIndicator(),
+          ])),
+        );
       }
       final user = snapshot.data;
       if (user == null) return const LoginPage();
@@ -164,7 +176,10 @@ class _LoginPageState extends State<LoginPage> {
       constraints: const BoxConstraints(maxWidth: 440), child: Form(key: form, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SizedBox(height: 30), const CircleAvatar(radius: 42, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 42)),
         const SizedBox(height: 18), const Text('ZUNO', textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: navy)),
-        const Text('تواصل يجمعنا', textAlign: TextAlign.center), const SizedBox(height: 30),
+        const Text('تواصل يجمعنا', textAlign: TextAlign.center),
+        const SizedBox(height: 5),
+        const Text('Developed by Shaikho | شيخو', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 30),
         Text(register ? 'إنشاء حساب جديد' : 'مرحباً بعودتك', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
         if (register) ...[const SizedBox(height: 14), const Text('الاسم'), TextFormField(controller: name, decoration: const InputDecoration(hintText: 'اكتب اسمك'), validator: (v) => register && (v == null || v.trim().length < 2) ? 'اكتب اسمك' : null)],
         const SizedBox(height: 14), const Text('البريد الإلكتروني'),
@@ -1098,6 +1113,13 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           ListTile(leading: const Icon(Icons.block_outlined), title: const Text('المستخدمون المحظورون'), subtitle: const Text('عرض قائمة الحظر وإلغاء الحظر'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BlockedUsersPage(uid: widget.uid)))),
           const Divider(height: 1),
           ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('حول تطبيق ZUNO'),
+            subtitle: const Text('المعلومات وحقوق التطوير والخصوصية'),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutZunoPage())),
+          ),
+          const Divider(height: 1),
+          ListTile(
             leading: const Icon(Icons.badge_outlined), title: const Text('معرّف حسابك'),
             subtitle: Text(widget.uid, maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () async {
@@ -1148,6 +1170,63 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 }
 
 
+
+
+class AboutZunoPage extends StatelessWidget {
+  const AboutZunoPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(title: const Text('حول ZUNO'), backgroundColor: Colors.white),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const SizedBox(height: 24),
+          const CircleAvatar(
+            radius: 42,
+            backgroundColor: navy,
+            child: Icon(Icons.forum, color: Colors.white, size: 42),
+          ),
+          const SizedBox(height: 14),
+          const Text('ZUNO', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: navy)),
+          const SizedBox(height: 6),
+          const Text('تواصل يجمعنا', textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          const Text('Developed by Shaikho | شيخو', textAlign: TextAlign.center,
+            style: TextStyle(fontWeight: FontWeight.w700, color: navy)),
+          const SizedBox(height: 24),
+          Card(
+            color: Colors.white,
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('حقوق التطوير', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                SizedBox(height: 8),
+                Text('ZUNO تطبيق اجتماعي من تطوير Shaikho (شيخو). جميع الحقوق محفوظة لصاحب المشروع.',
+                  style: TextStyle(height: 1.6)),
+                SizedBox(height: 18),
+                Text('الخصوصية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                SizedBox(height: 8),
+                Text('يعالج التطبيق بيانات الحساب والمحتوى الذي ينشئه المستخدم، مثل المنشورات والرسائل والتعليقات والإشعارات، لتقديم وظائفه. لا تشارك كلمة مرورك أو رموز التحقق مع أي شخص.',
+                  style: TextStyle(height: 1.6)),
+                SizedBox(height: 8),
+                Text('قبل الإطلاق العام يجب نشر سياسة خصوصية تفصيلية، وتحديد وسيلة تواصل وطلب حذف الحساب والبيانات، ومراجعة إعدادات جمع البيانات ومشاركتها.',
+                  style: TextStyle(height: 1.6)),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text('ZUNO — Developed by Shaikho',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
+        ],
+      ),
+    ),
+  );
+}
 
 class FriendsPage extends StatefulWidget {
   const FriendsPage({super.key, required this.uid, required this.userName});
