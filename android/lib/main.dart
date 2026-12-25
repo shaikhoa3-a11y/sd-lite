@@ -1429,16 +1429,13 @@ class _FriendsPageState extends State<FriendsPage> {
     final ids=[widget.uid,otherUid]..sort();
     try {
       final db = FirebaseFirestore.instance;
-      await db.collection('friendships').doc('${ids[0]}_${ids[1]}').delete();
-      // Clear either direction's accepted request so either person can reconnect later.
-      final requestRefs = [
-        _requests.doc('${widget.uid}_$otherUid'),
-        _requests.doc('${otherUid}_${widget.uid}'),
-      ];
-      for (final requestRef in requestRefs) {
-        final request = await requestRef.get();
-        if (request.exists) await requestRef.delete();
-      }
+      // Remove the friendship and both possible request documents atomically.
+      // Deleting a missing request document is safe in Firestore, so no extra reads are needed.
+      final batch = db.batch();
+      batch.delete(db.collection('friendships').doc('${ids[0]}_${ids[1]}'));
+      batch.delete(_requests.doc('${widget.uid}_$otherUid'));
+      batch.delete(_requests.doc('${otherUid}_${widget.uid}'));
+      await batch.commit();
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حذف الصديق، ويمكن إرسال طلب جديد لاحقاً.')));
     } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تمت إزالة الصداقة أو تعذر تنظيف الطلب القديم. حاول تحديث الصفحة.'))); }
   }
