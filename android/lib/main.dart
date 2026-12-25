@@ -593,7 +593,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget feed() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').orderBy('createdAt', descending: true).limit(40).snapshots(),
+    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').limit(60).snapshots(),
     builder: (context, snapshot) {
       final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(snapshot.data?.docs ?? const []);
       docs.sort((a, b) {
@@ -668,7 +668,11 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         'createdAt': FieldValue.serverTimestamp(),
         'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
       });
-    } catch (_) { if (mounted) info('تعذر نشر القصة', 'تحقق من قواعد Firestore واتصال الإنترنت.'); }
+    } on FirebaseException catch (e) {
+      if (mounted) info('تعذر نشر القصة', 'تعذر حفظ القصة في قاعدة البيانات. رمز الخطأ: ${e.code}');
+    } catch (_) {
+      if (mounted) info('تعذر نشر القصة', 'حدث خطأ غير متوقع أثناء النشر. تحقق من الاتصال وحاول مجدداً.');
+    }
   }
 
   Future<void> _viewStory(QueryDocumentSnapshot<Map<String, dynamic>> story) async {
@@ -2374,8 +2378,14 @@ class _ChatPageState extends State<ChatPage> {
       });
       await batch.commit();
       await _createInAppNotification(actorId: widget.myUid, actorName: widget.myName, recipientId: widget.otherUid, type: 'message', body: 'أرسل إليك رسالة صوتية.');
+    } on FirebaseException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('رفضت قاعدة البيانات الرسالة الصوتية (${e.code}). حدّث القواعد ثم أعد المحاولة.')),
+      );
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال التسجيل. حاول تسجيل رسالة أقصر أو تحقق من اتصالك.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر إرسال التسجيل. حاول تسجيل رسالة أقصر أو تحقق من إذن الميكروفون والاتصال.')),
+      );
     } finally {
       if (path != null) { try { final file = File(path); if (await file.exists()) await file.delete(); } catch (_) {} }
       if (mounted) setState(() { _sending = false; _voiceFilePath = null; });
