@@ -137,7 +137,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> resetPassword() async {
     if (busy) return;
     final mail = email.text.trim();
-    if (!RegExp(r'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$').hasMatch(mail)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail)) {
       setState(() => message = 'أدخل بريدك الإلكتروني الصحيح أولاً.');
       return;
     }
@@ -221,7 +221,7 @@ class _LoginPageState extends State<LoginPage> {
               ],
               const SizedBox(height: 14),
               const Text('البريد الإلكتروني'),
-              TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: 'name@example.com'), validator: (v) => v == null || !RegExp(r'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$').hasMatch(v.trim()) ? 'أدخل بريداً صحيحاً' : null),
+              TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: 'name@example.com'), validator: (v) => v == null || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim()) ? 'أدخل بريداً صحيحاً' : null),
               const SizedBox(height: 14),
               const Text('كلمة المرور'),
               TextFormField(controller: password, obscureText: hide, decoration: InputDecoration(hintText: '6 أحرف على الأقل', suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide), icon: Icon(hide ? Icons.visibility : Icons.visibility_off))), validator: (v) => v == null || v.length < 6 ? 'كلمة المرور قصيرة' : null),
