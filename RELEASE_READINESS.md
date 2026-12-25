@@ -192,3 +192,16 @@ This checklist distinguishes code already present from launch blockers that requ
 - Remaining external prerequisites: create a Supabase Free project and run `backend/database/supabase_setup.sql`; configure the Supabase Session Pooler connection string and Firebase service-account JSON directly in Render's Environment settings; resolve Render's payment-information gate without selecting a paid plan; then deploy and verify `/health` and authenticated `/api/auth/session`.
 - Do not use Render Free Postgres for user data: its current free databases expire after 30 days. Supabase Free currently provides 500 MB Postgres but may pause projects after a week of low activity. Render Free web services sleep after 15 minutes without inbound traffic.
 - This integration currently establishes identity and API authorization. Flutter social features still primarily use Firestore; full migration of feed, posts, comments, reports, media, and admin workflows to the backend remains a separate staged task.
+
+
+## Update: Supabase Free Edge session integration (2026-12-25)
+- Confirmed the existing Supabase project `txximsjxldrnepsfomur`; no replacement project was created.
+- Created the initial nine backend tables and applied `zuno_initial_schema`.
+- Applied `lock_down_public_tables`: RLS is enabled on all nine tables and direct table/sequence privileges are revoked from PUBLIC, anon, and authenticated. Verified anon/authenticated cannot SELECT; the trusted server secret role remains the intended access path.
+- Added repeatable backend migration `006_lock_down_public_tables.sql` and included it in `migrate.ts` and `supabase_setup.sql`.
+- Deployed Supabase Edge Function `zuno-session` (ACTIVE, version 1). It validates Firebase ID tokens against Google's JWKS, checks project issuer/audience and verified email, then creates/links the backend identity using server-side Supabase secret keys.
+- Configured Android's default API base to the existing Supabase Edge Functions URL and changed session sync to `/zuno-session`. The app now requires successful session sync before completing sign-in.
+- The Edge Function is deployed, but a live authenticated request has not yet been verified in this environment. No Firebase user's real token was used for an end-to-end test.
+- Render direct service creation returned HTTP 402 requiring payment information; no Render service was created and no paid resource was provisioned.
+- The Edge Function currently provides Firebase session synchronization only. Feed, posts, comments, reports, media, and admin backend endpoints remain in the existing Express code and are not yet migrated to Edge Functions. Flutter's existing social functionality remains Firestore-based.
+- Latest Android and backend CI runs must be checked after these commits. Signed release remains blocked until valid keystore secrets are configured; do not treat unsigned validation AAB as Play-ready.
