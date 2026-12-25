@@ -25,4 +25,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check ZUNO Edge Function
-        run: deno check supabase/functions/zuno-session/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/zuno-session/index.ts
