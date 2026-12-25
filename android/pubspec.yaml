@@ -13,6 +13,8 @@ dependencies:
   firebase_auth: ^5.3.4
   cloud_firestore: ^5.5.1
   share_plus: ^10.1.4
+  record: ^6.1.2
+  audioplayers: ^6.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
