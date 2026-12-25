@@ -264,7 +264,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   Future<void> _markOffline() async {
     try {
       final batch = FirebaseFirestore.instance.batch();
-      final offline = {'isOnline': false, 'lastSeen': FieldValue.serverTimestamp()};
+      final offline = {'uid': widget.uid, 'displayName': widget.user, 'isOnline': false, 'lastSeen': FieldValue.serverTimestamp()};
       batch.set(FirebaseFirestore.instance.collection('users').doc(widget.uid), offline, SetOptions(merge: true));
       batch.set(FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid), offline, SetOptions(merge: true));
       await batch.commit();
@@ -275,6 +275,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     try {
       final batch = FirebaseFirestore.instance.batch();
       final presence = {
+        'uid': widget.uid, 'displayName': widget.user,
         'showOnlineStatus': enabled, 'isOnline': enabled,
         'lastSeen': FieldValue.serverTimestamp(),
       };
@@ -291,7 +292,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       FirebaseFirestore.instance.collection('users').doc(widget.uid).get().then((snap) {
         if (snap.data()?['showOnlineStatus'] != false) {
-          final online = {'isOnline': true, 'lastSeen': FieldValue.serverTimestamp()};
+          final online = {'uid': widget.uid, 'displayName': widget.user, 'isOnline': true, 'lastSeen': FieldValue.serverTimestamp()};
           final batch = FirebaseFirestore.instance.batch();
           batch.set(FirebaseFirestore.instance.collection('users').doc(widget.uid), online, SetOptions(merge: true));
           batch.set(FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid), online, SetOptions(merge: true));
