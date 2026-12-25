@@ -1,3 +1,4 @@
+// CI regression run requested for the current ZUNO rules revision; no authorization semantics changed.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
