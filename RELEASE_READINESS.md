@@ -122,3 +122,12 @@ This checklist distinguishes code already present from launch blockers that requ
 - Emulator regression tests were added for forged authorship, receipt tampering, forged reports/blocks/notifications, extra fields, and notifications to blocked users.
 - These latest rules and tests are committed to `zuno-final-batch`; their CI runs must complete successfully before this batch is considered validated. Production Firebase rules have not been deployed.
 - Account deletion remains unimplemented. A safe implementation requires a trusted server-side deletion/cascade process for nested subcollections and Firebase Authentication; do not emulate this with a client-side delete of the user document.
+
+
+## Consolidated follow-up batch — 2026-12-25 (after Android build #95)
+- Android CI build **#95 passed** on commit `dd6b186284527fb8aaa6fa1b681909819a9f9b46`. Flutter unit/widget tests, Dart analysis, debug APK generation, and artifact upload all succeeded. Artifact: `zuno-debug-apk`; this is still a debug build, not a signed release.
+- Hardened conversation creation rules to use an explicit field allowlist and separate valid direct-chat and group-chat schemas. Direct chats must contain exactly two members and cannot set group-owner metadata. Group creation must set the authenticated creator as `createdBy` and `owner`, with member-name/role map keys limited to the declared members.
+- Added emulator regression tests for valid direct/group creation, extra-field injection, oversized direct-chat membership, forged group creator, and missing group-role entries.
+- Firestore Rules CI runs **#31** (`51716075968`) and **#32** (`51716094662`) were started for the new rules/tests. Their final conclusions must be checked before this change is considered validated.
+- Updated backend CI to run on `zuno-final-batch` as well as `main`; backend compile check **run 51716111868 passed**.
+- The remaining release blockers are unchanged: complete multi-account/query matrix, review and manual publication of the exact rules file, secure account/data deletion, external media provider decision, push-notification path, full real-device QA/localization, production signing and AAB, and Play Console/legal setup. No production rules were deployed and no paid Firebase plan was enabled.
