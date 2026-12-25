@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
+import 'admin_management_page.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
@@ -1865,6 +1866,19 @@ class AdminDashboardPage extends StatelessWidget {
                 return 0;
               });
               return ListView(padding: const EdgeInsets.all(12), children: [
+                if (access.data!.data()?['role'] == 'super_admin')
+                  Card(
+                    color: Colors.white,
+                    child: ListTile(
+                      leading: const Icon(Icons.admin_panel_settings, color: navy),
+                      title: const Text('إدارة المشرفين'),
+                      subtitle: const Text('إضافة المشرفين وإزالة صلاحياتهم مع سجل تدقيق'),
+                      trailing: const Icon(Icons.chevron_left),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => AdminManagementPage(actorId: uid),
+                      )),
+                    ),
+                  ),
                 Padding(padding: const EdgeInsets.all(6), child: Text('البلاغات المفتوحة: ${items.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                 if (items.isEmpty)
                   const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد بلاغات مفتوحة حالياً.')),
