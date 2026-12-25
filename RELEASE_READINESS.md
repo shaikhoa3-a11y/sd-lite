@@ -238,3 +238,10 @@ This checklist distinguishes code already present from launch blockers that requ
 - The deployed Firestore rules remain protected against client self-promotion. Do not weaken them to bypass the missing owner UID.
 - Account deletion remains unimplemented: no trusted Spark-compatible deletion endpoint with Firebase Auth Admin privileges is deployed. The current Supabase Edge Function is session sync only. Do not expose client-side delete permissions or represent a request record as completed deletion.
 - Signed Play release remains blocked by invalid/unverified signing secrets and the absence of a successful signed-release workflow run. Do not reuse any keystore material that was pasted into chat.
+
+
+## Automated first-owner bootstrap workflow — 2026-12-25
+- Added `.github/workflows/bootstrap-zuno-owner.yml` on `zuno-final-batch`. It is manually triggered, restricted to GitHub actor `shaikhoa3-a11y`, requires explicit project confirmation and an owner Firebase UID, verifies the account exists, is enabled, and has a verified email, and creates/verifies only the matching `admins/{uid}` document with role `super_admin`.
+- It refuses to overwrite an existing ordinary admin membership and uses the existing `FIREBASE_SERVICE_ACCOUNT_JSON` repository secret; it never prints service-account contents or the owner's email.
+- Workflow commit: `80ef7de806d78ea3462f679277802f8949c0bbbd`.
+- This workflow has not been run. GitHub connected actions in this environment cannot dispatch `workflow_dispatch`, and the owner's Firebase Auth UID has not been supplied. Do not claim the owner is provisioned until the workflow succeeds and the owner-only screens are verified.
