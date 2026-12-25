@@ -165,7 +165,7 @@ class _AuthGateState extends State<AuthGate> {
         uid: user.uid,
         user: user.displayName?.isNotEmpty == true
             ? user.displayName!
-            : user.email ?? 'مستخدم SD Lite',
+            : user.email ?? 'مستخدم ZUNO',
       );
     },
   );
@@ -244,7 +244,7 @@ class _LoginPageState extends State<LoginPage> {
         }
         if (mounted) {
           Navigator.pushReplacement(context, MaterialPageRoute(
-            builder: (_) => MainPage(uid: user.uid, user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم SD Lite'),
+            builder: (_) => MainPage(uid: user.uid, user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم ZUNO'),
           ));
         }
       }
@@ -272,7 +272,7 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: 30),
               const CircleAvatar(radius: 42, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 42)),
               const SizedBox(height: 18),
-              const Text('SD Lite', textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: navy)),
+              const Text('ZUNO', textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: navy)),
               const Text('تواصل يجمعنا', textAlign: TextAlign.center),
               const SizedBox(height: 5),
               const Text('Developed by Shaikho | شيخو', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
@@ -615,7 +615,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       if (users.isEmpty) {
         return const Center(child: Padding(
           padding: EdgeInsets.all(28),
-          child: Text('ستظهر هنا المحادثات عندما ينضم مستخدمون آخرون إلى SD Lite.', textAlign: TextAlign.center),
+          child: Text('ستظهر هنا المحادثات عندما ينضم مستخدمون آخرون إلى ZUNO.', textAlign: TextAlign.center),
         ));
       }
       return ListView(
@@ -646,12 +646,12 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           ),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 18, 16, 8),
-            child: Text('الأشخاص على SD Lite', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+            child: Text('الأشخاص على ZUNO', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           ),
           for (final person in users)
             ListTile(
               leading: const CircleAvatar(child: Icon(Icons.person)),
-              title: Text((person.data()['displayName'] ?? 'مستخدم SD Lite').toString()),
+              title: Text((person.data()['displayName'] ?? 'مستخدم ZUNO').toString()),
               subtitle: Text(person.data()['showOnlineStatus'] == false
                   ? 'حالة الظهور مخفية'
                   : person.data()['isOnline'] == true
@@ -664,7 +664,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                     myUid: widget.uid,
                     myName: widget.user,
                     otherUid: person.id,
-                    otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
+                    otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
                   ),
                 ));
               },
@@ -894,14 +894,14 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
               subtitle: const Text('اختر Messenger أو أي تطبيق مشاركة متاح'),
               onTap: () {
                 Navigator.pop(ctx);
-                Share.share('$author على SD Lite:\\n$body', subject: 'منشور على SD Lite');
+                Share.share('$author على ZUNO:\\n$body', subject: 'منشور على ZUNO');
               },
             ),
             ListTile(
               leading: const Icon(Icons.copy),
               title: const Text('نسخ نص المنشور'),
               onTap: () async {
-                await Clipboard.setData(ClipboardData(text: '$author على SD Lite:\\n$body'));
+                await Clipboard.setData(ClipboardData(text: '$author على ZUNO:\\n$body'));
                 if (ctx.mounted) Navigator.pop(ctx);
                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ نص المنشور')));
               },
@@ -909,7 +909,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             const ListTile(
               leading: Icon(Icons.link),
               title: Text('نسخ رابط المنشور'),
-              subtitle: Text('يتطلب إعداد رابط SD Lite العام وربطه بفتح المنشور داخل التطبيق.'),
+              subtitle: Text('يتطلب إعداد رابط ZUNO العام وربطه بفتح المنشور داخل التطبيق.'),
               enabled: false,
             ),
           ])),
@@ -1193,7 +1193,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   Widget _postCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final p = doc.data();
     final postId = doc.id;
-    final author = (p['authorName'] ?? 'مستخدم SD Lite').toString();
+    final author = (p['authorName'] ?? 'مستخدم ZUNO').toString();
     final body = (p['body'] ?? '').toString();
     final postTime = relativeTime(p['createdAt']);
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -1398,9 +1398,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           SwitchListTile(secondary:const Icon(Icons.visibility_outlined),title:const Text('إظهار حالة الظهور'),subtitle:Text(show?'يمكن للآخرين معرفة أنك متصل وآخر ظهورك':'حالة ظهورك مخفية'),value:show,onChanged:_updatePresence),
           ListTile(leading:const Icon(Icons.people_outline),title:const Text('المتابعون والمتابَعون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
           ListTile(leading:const Icon(Icons.block_outlined),title:const Text('المستخدمون المحظورون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BlockedUsersPage(uid:widget.uid)))),
-          ListTile(leading:const Icon(Icons.info_outline),title:const Text('حول تطبيق SD Lite'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AboutZunoPage()))),
+          ListTile(leading:const Icon(Icons.info_outline),title:const Text('حول تطبيق ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AboutZunoPage()))),
           ListTile(leading:const Icon(Icons.badge_outlined),title:const Text('معرّف حسابك'),subtitle:Text(widget.uid,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()async{await Clipboard.setData(ClipboardData(text:widget.uid));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ معرّف الحساب.')));}),
-          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),builder:(context,a)=>a.data?.exists==true?ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('لوحة إدارة SD Lite'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminDashboardPage(uid:widget.uid)))):const SizedBox.shrink()),
+          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),builder:(context,a)=>a.data?.exists==true?ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('لوحة إدارة ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminDashboardPage(uid:widget.uid)))):const SizedBox.shrink()),
           ListTile(leading:const Icon(Icons.logout),title:const Text('تسجيل الخروج'),onTap:()async{await _markOffline();await FirebaseAuth.instance.signOut();if(context.mounted)Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const LoginPage()),(r)=>false);}),
         ])),
       ]);
@@ -1443,7 +1443,7 @@ class AboutZunoPage extends StatelessWidget {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: pageBg,
-      appBar: AppBar(title: const Text('حول SD Lite'), backgroundColor: Colors.white),
+      appBar: AppBar(title: const Text('حول ZUNO'), backgroundColor: Colors.white),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -1454,7 +1454,7 @@ class AboutZunoPage extends StatelessWidget {
             child: Icon(Icons.forum, color: Colors.white, size: 42),
           ),
           const SizedBox(height: 14),
-          const Text('SD Lite', textAlign: TextAlign.center,
+          const Text('ZUNO', textAlign: TextAlign.center,
             style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: navy)),
           const SizedBox(height: 6),
           const Text('تواصل يجمعنا', textAlign: TextAlign.center),
@@ -1469,7 +1469,7 @@ class AboutZunoPage extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('حقوق التطوير', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
                 SizedBox(height: 8),
-                Text('SD Lite تطبيق اجتماعي من تطوير Shaikho (شيخو). جميع الحقوق محفوظة لصاحب المشروع.',
+                Text('ZUNO تطبيق اجتماعي من تطوير Shaikho (شيخو). جميع الحقوق محفوظة لصاحب المشروع.',
                   style: TextStyle(height: 1.6)),
                 SizedBox(height: 18),
                 Text('الخصوصية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
@@ -1483,7 +1483,7 @@ class AboutZunoPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Text('SD Lite — Developed by Shaikho',
+          const Text('ZUNO — Developed by Shaikho',
             textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
         ],
       ),
@@ -1582,7 +1582,7 @@ class _FriendsPageState extends State<FriendsPage> {
                       final name=(p.data()['displayName']??'مستخدم').toString();
                       return ListTile(
                         leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text(name),
-                        subtitle:Text(p.data()['showOnlineStatus']==false?'حالة الظهور مخفية':p.data()['isOnline']==true?'متصل الآن':'عضو في SD Lite'),
+                        subtitle:Text(p.data()['showOnlineStatus']==false?'حالة الظهور مخفية':p.data()['isOnline']==true?'متصل الآن':'عضو في ZUNO'),
                         trailing:Wrap(spacing:0,children:[
                           IconButton(tooltip:sent?'تم إرسال الطلب':'إضافة صديق',onPressed:sent?null:()=>_sendRequest(p.id,name),icon:Icon(sent?Icons.hourglass_top:Icons.person_add_alt_1,color:navy)),
                           IconButton(tooltip:following?'إلغاء المتابعة':'متابعة',onPressed:()=>_toggleFollow(p.id,name,following),icon:Icon(following?Icons.person_remove_alt_1:Icons.add_circle_outline,color:following?Colors.grey:navy)),
@@ -1933,7 +1933,7 @@ class AdminDashboardPage extends StatelessWidget {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: pageBg,
-      appBar: AppBar(backgroundColor: Colors.white, title: const Text('لوحة إدارة SD Lite')),
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('لوحة إدارة ZUNO')),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('admins').doc(uid).snapshots(),
         builder: (context, access) {
@@ -2094,7 +2094,7 @@ class NotificationsPage extends StatelessWidget {
                           child: Icon(icon, color: navy),
                         ),
                         title: Text(
-                          (data['actorName'] ?? 'مستخدم SD Lite').toString(),
+                          (data['actorName'] ?? 'مستخدم ZUNO').toString(),
                           style: TextStyle(
                             fontWeight:
                                 read ? FontWeight.normal : FontWeight.bold,
@@ -2151,7 +2151,7 @@ class PostPreviewPage extends StatelessWidget {
         return ListView(padding: const EdgeInsets.all(14), children: [
           Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(16), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((data['authorName'] ?? 'مستخدم SD Lite').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+              Text((data['authorName'] ?? 'مستخدم ZUNO').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
               const SizedBox(height: 6),
               Text(relativeTime(data['createdAt']), style: const TextStyle(color: Colors.black54, fontSize: 12)),
               const Divider(height: 24),
@@ -2183,7 +2183,7 @@ class _SearchPageState extends State<SearchPage> {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: pageBg,
-      appBar: AppBar(title: const Text('البحث في SD Lite'), backgroundColor: Colors.white),
+      appBar: AppBar(title: const Text('البحث في ZUNO'), backgroundColor: Colors.white),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(14),
@@ -2230,15 +2230,15 @@ class _SearchPageState extends State<SearchPage> {
                     for (final person in people)
                       ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.person)),
-                        title: Text((person.data()['displayName'] ?? 'مستخدم SD Lite').toString()),
-                        subtitle: Text(person.data()['showOnlineStatus'] == false ? 'حالة الظهور مخفية' : person.data()['isOnline'] == true ? 'متصل الآن' : 'عضو في SD Lite'),
+                        title: Text((person.data()['displayName'] ?? 'مستخدم ZUNO').toString()),
+                        subtitle: Text(person.data()['showOnlineStatus'] == false ? 'حالة الظهور مخفية' : person.data()['isOnline'] == true ? 'متصل الآن' : 'عضو في ZUNO'),
                         trailing: PopupMenuButton<String>(
                           tooltip: 'خيارات المستخدم',
                           onSelected: (action) async {
                             if (action == 'chat') {
                               Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
                                 myUid: widget.uid, myName: widget.userName, otherUid: person.id,
-                                otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
+                                otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
                               )));
                             } else if (action == 'block') {
                               try {
@@ -2274,7 +2274,7 @@ class _SearchPageState extends State<SearchPage> {
                         ),
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
                           myUid: widget.uid, myName: widget.userName, otherUid: person.id,
-                          otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
+                          otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
                         ))),
                       ),
                   ],
@@ -2285,7 +2285,7 @@ class _SearchPageState extends State<SearchPage> {
                       Card(color: Colors.white, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                         child: ListTile(
                           leading: const CircleAvatar(child: Icon(Icons.article_outlined)),
-                          title: Text((post.data()['authorName'] ?? 'مستخدم SD Lite').toString()),
+                          title: Text((post.data()['authorName'] ?? 'مستخدم ZUNO').toString()),
                           subtitle: Text((post.data()['body'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis),
                           trailing: PopupMenuButton<String>(
                             onSelected: (action) async {
