@@ -1,0 +1,104 @@
+import { after, before, beforeEach, test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails,
+} from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, updateDoc, Timestamp } from 'firebase/firestore';
+import { readFile } from 'node:fs/promises';
+
+const projectId = 'demo-zuno-rules';
+let env;
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules: await readFile('firestore.rules', 'utf8') },
+  });
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users/userA'), { uid: 'userA', isSuspended: false });
+    await setDoc(doc(db, 'users/userB'), { uid: 'userB', isSuspended: false });
+    await setDoc(doc(db, 'users/suspended'), { uid: 'suspended', isSuspended: true, suspensionReason: 'policy' });
+    await setDoc(doc(db, 'admins/adminC'), { role: 'admin' });
+    await setDoc(doc(db, 'admins/ownerD'), { role: 'super_admin' });
+    await setDoc(doc(db, 'posts/privatePost'), { authorId: 'userA', body: 'private', audience: 'onlyMe' });
+    await setDoc(doc(db, 'posts/publicPost'), { authorId: 'userA', body: 'public', audience: 'public' });
+    await setDoc(doc(db, 'stories/activeStory'), {
+      authorId: 'userA', body: 'active',
+      createdAt: Timestamp.now(),
+      expiresAt: Timestamp.fromMillis(Date.now() + 60 * 60 * 1000),
+    });
+    await setDoc(doc(db, 'stories/expiredStory'), {
+      authorId: 'userA', body: 'expired',
+      createdAt: Timestamp.fromMillis(Date.now() - 48 * 60 * 60 * 1000),
+      expiresAt: Timestamp.fromMillis(Date.now() - 60 * 1000),
+    });
+    await setDoc(doc(db, 'supportTickets/ticketA'), {
+      userId: 'userA', subject: 'Need help', details: 'Please help me with this issue', category: 'technical', status: 'open',
+    });
+  });
+});
+
+after(async () => {
+  await env.cleanup();
+});
+
+const dbFor = (uid) => env.authenticatedContext(uid).firestore();
+
+test('users can read only their own private account document', async () => {
+  await assertSucceeds(getDoc(doc(dbFor('userA'), 'users/userA')));
+  await assertFails(getDoc(doc(dbFor('userA'), 'users/userB')));
+});
+
+test('admin can inspect user accounts but cannot suspend another admin', async () => {
+  await assertSucceeds(getDoc(doc(dbFor('adminC'), 'users/userA')));
+  await assertFails(updateDoc(doc(dbFor('adminC'), 'users/userA'), {
+    isSuspended: true, suspensionReason: 'abuse', suspendedBy: 'adminC', suspendedAt: Timestamp.now(),
+  }));
+  await assertFails(updateDoc(doc(dbFor('adminC'), 'users/adminC'), {
+    isSuspended: true, suspensionReason: 'abuse', suspendedBy: 'adminC', suspendedAt: Timestamp.now(),
+  }));
+});
+
+test('ordinary users cannot promote themselves or edit moderation fields', async () => {
+  await assertFails(setDoc(doc(dbFor('userA'), 'admins/userA'), { role: 'super_admin' }));
+  await assertFails(updateDoc(doc(dbFor('userA'), 'users/userA'), { isSuspended: true }));
+});
+
+test('only super admin can create ordinary admin membership', async () => {
+  await assertFails(setDoc(doc(dbFor('adminC'), 'admins/newAdmin'), { role: 'admin' }));
+  await assertSucceeds(setDoc(doc(dbFor('ownerD'), 'admins/newAdmin'), { role: 'admin' }));
+});
+
+test('owner cannot demote or delete their own super-admin membership', async () => {
+  await assertFails(updateDoc(doc(dbFor('ownerD'), 'admins/ownerD'), { role: 'admin' }));
+  await assertFails((await import('firebase/firestore')).deleteDoc(doc(dbFor('ownerD'), 'admins/ownerD')));
+});
+
+test('private posts are visible to their author but not other users', async () => {
+  await assertSucceeds(getDoc(doc(dbFor('userA'), 'posts/privatePost')));
+  await assertFails(getDoc(doc(dbFor('userB'), 'posts/privatePost')));
+  await assertSucceeds(getDoc(doc(dbFor('userB'), 'posts/publicPost')));
+});
+
+test('stories cannot be read after expiry', async () => {
+  await assertSucceeds(getDoc(doc(dbFor('userB'), 'stories/activeStory')));
+  await assertFails(getDoc(doc(dbFor('userB'), 'stories/expiredStory')));
+});
+
+test('users can read their own support tickets only', async () => {
+  await assertSucceeds(getDoc(doc(dbFor('userA'), 'supportTickets/ticketA')));
+  await assertFails(getDoc(doc(dbFor('userB'), 'supportTickets/ticketA')));
+  await assertSucceeds(getDoc(doc(dbFor('adminC'), 'supportTickets/ticketA')));
+});
+
+test('suspended accounts cannot access application collections', async () => {
+  await assertSucceeds(getDoc(doc(dbFor('suspended'), 'users/suspended')));
+  await assertFails(getDoc(doc(dbFor('suspended'), 'posts/publicPost')));
+});
