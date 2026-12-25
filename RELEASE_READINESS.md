@@ -146,3 +146,8 @@ This checklist distinguishes code already present from launch blockers that requ
 - Artifacts: `zuno-debug-apk` (ID `17832109648`) and `zuno-release-validation-aab` (ID `17832975349`). The validation AAB is not signed for production distribution.
 - Firestore Rules CI #31 and #32 both passed (23 emulator tests reported). The rules and test files have not changed since the #32 tested commit, but the current rules still require owner review/publication in Firebase Console and broader multi-account verification.
 - This build is a successful development/validation build, not a production release. Signed release, account deletion, external media, background push, complete localization, legal/store requirements, and real-device end-to-end QA remain open.
+
+
+## Production signing diagnostic — 2026-12-25
+- Inspected signed-release workflow run #2 (ID `51741019058`). The secret-presence validation passed, but decoding `ANDROID_KEYSTORE_BASE64` failed with `base64: invalid input`; Gradle signing, tests, signed AAB build, and artifact upload were skipped. The workflow cleaned up temporary signing files.
+- This indicates the keystore Base64 secret is malformed, truncated, or contains unsupported characters/formatting; it does not establish that the alias/password values are correct. Do not paste any secret or keystore into chat. The owner must re-encode the original `.jks` file as one uninterrupted Base64 string and replace the GitHub secret, then rerun the signed-release workflow.
