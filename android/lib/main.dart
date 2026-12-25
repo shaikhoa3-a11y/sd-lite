@@ -10,6 +10,8 @@ import 'dart:io';
 import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
 
+const appName = 'ZUNO';
+const appTagline = 'تواصل يجمعنا';
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
 String relativeTime(dynamic value) {
@@ -30,17 +32,80 @@ const postReactions = <Map<String, String>>[
   {'id': 'angry', 'label': 'زعلتني', 'emoji': '😡'},
   {'id': 'cold', 'label': 'شتّت', 'emoji': '🥶'},
 ];
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  runApp(const SDLiteApp());
+  runApp(const SDLiteBootstrap());
+}
+
+class SDLiteBootstrap extends StatefulWidget {
+  const SDLiteBootstrap({super.key});
+  @override
+  State<SDLiteBootstrap> createState() => _SDLiteBootstrapState();
+}
+
+class _SDLiteBootstrapState extends State<SDLiteBootstrap> {
+  late Future<FirebaseApp> _initialization;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialization = Firebase.initializeApp();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<FirebaseApp>(
+    future: _initialization,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+            backgroundColor: Colors.white,
+            body: Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.cloud_off, size: 52, color: navy),
+                const SizedBox(height: 12),
+                const Text('تعذر الاتصال بخدمات التطبيق', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                const Text('تحقق من الإنترنت ثم أعد المحاولة.', textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => setState(() => _initialization = Firebase.initializeApp()),
+                  child: const Text('إعادة المحاولة'),
+                ),
+              ]),
+            )),
+          ),
+        );
+      }
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+            backgroundColor: Colors.white,
+            body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(radius: 34, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 34)),
+              SizedBox(height: 14),
+              Text('ZUNO', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
+              SizedBox(height: 4),
+              Text(appTagline, style: TextStyle(color: Colors.black54)),
+              SizedBox(height: 18),
+              CircularProgressIndicator(),
+            ])),
+          ),
+        );
+      }
+      return const SDLiteApp();
+    },
+  );
 }
 
 class SDLiteApp extends StatelessWidget {
   const SDLiteApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'ZUNO', debugShowCheckedModeBanner: false,
+    title: appName, debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: pageBg,
       colorScheme: ColorScheme.fromSeed(seedColor: navy),
       appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Colors.black)),
@@ -68,7 +133,6 @@ class _AuthGateState extends State<AuthGate> {
     // Wait for Firebase to restore its persisted Android session before reading it.
     var user = await auth.authStateChanges().first;
     if (user == null) return null;
-    await user.reload();
     user = auth.currentUser;
     if (user == null || !user.emailVerified) {
       await auth.signOut();
@@ -180,7 +244,7 @@ class _LoginPageState extends State<LoginPage> {
         }
         if (mounted) {
           Navigator.pushReplacement(context, MaterialPageRoute(
-            builder: (_) => MainPage(uid: user.uid, user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم SD Lite'),
+            builder: (_) => MainPage(uid: user.uid, user: user.displayName?.isNotEmpty == true ? user.displayName! : user.email ?? 'مستخدم ZUNO'),
           ));
         }
       }
@@ -208,7 +272,7 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: 30),
               const CircleAvatar(radius: 42, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 42)),
               const SizedBox(height: 18),
-              const Text('SD Lite', textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: navy)),
+              const Text('ZUNO', textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: navy)),
               const Text('تواصل يجمعنا', textAlign: TextAlign.center),
               const SizedBox(height: 5),
               const Text('Developed by Shaikho | شيخو', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
@@ -271,10 +335,18 @@ class MainPage extends StatefulWidget {
   State<MainPage> createState() => _MainPageState();
 }
 class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
+  late final List<Widget> _pages;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _pages = [
+      feed(),
+      FriendsPage(uid: widget.uid, userName: widget.user),
+      _messagesPage(),
+      NotificationsPage(uid: widget.uid),
+      profile(),
+    ];
     _ensureUserProfile();
   }
 
@@ -359,7 +431,6 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  final stories = ['قصتك','محمد','سارة','أحمد','مريم','خالد'];
   Future<void> addPost() async {
     final c = TextEditingController();
     String audience = 'public';
@@ -385,9 +456,21 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     c.dispose();
     if (value == null || (value['body'] ?? '').isEmpty) return;
     try {
+      var avatarUrl = '';
+      try {
+        final profile = await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).get();
+        avatarUrl = (profile.data()?['avatarUrl'] ?? '').toString();
+      } catch (_) {
+        // A missing avatar must never prevent a text post from being published.
+      }
       await FirebaseFirestore.instance.collection('posts').add({
-        'authorId': widget.uid, 'authorName': widget.user, 'body': value['body'],
-        'audience': value['audience'], 'likes': 0, 'createdAt': FieldValue.serverTimestamp(),
+        'authorId': widget.uid,
+        'authorName': widget.user,
+        'authorAvatarUrl': avatarUrl,
+        'body': value['body'],
+        'audience': value['audience'],
+        'likes': 0,
+        'createdAt': FieldValue.serverTimestamp(),
       });
       if (mounted) setState(() => tab = 0);
     } catch (_) { if (mounted) info('تعذر النشر', 'تحقق من اتصال الإنترنت وإعدادات قاعدة البيانات ثم حاول مجدداً.'); }
@@ -433,24 +516,42 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   void info(String title, String body) => showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))])));
   @override
   Widget build(BuildContext context) {
-    final pages = [feed(), FriendsPage(uid: widget.uid, userName: widget.user), _messagesPage(), NotificationsPage(uid: widget.uid), profile()];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      appBar: AppBar(elevation: 0, titleSpacing: 16, title: const Text('ZUNO', style: TextStyle(color: navy, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+      appBar: AppBar(
+        elevation: 0,
+        titleSpacing: 12,
+        leadingWidth: 54,
+        leading: IconButton(
+          tooltip: 'حسابي',
+          onPressed: () => setState(() => tab = 4),
+          icon: const CircleAvatar(
+            radius: 18,
+            backgroundColor: navy,
+            child: Icon(Icons.person, color: Colors.white, size: 21),
+          ),
+        ),
+        title: const Text('ZUNO', style: TextStyle(color: navy, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
         actions: [
           _roundAction(Icons.search, _openSearch),
           _roundAction(Icons.chat_bubble_outline, () => setState(() => tab = 2)),
           const SizedBox(width: 8),
-        ]),
-      body: IndexedStack(index: tab, children: pages),
-      bottomNavigationBar: NavigationBar(height: 66, backgroundColor: Colors.white, indicatorColor: navy.withOpacity(.10), selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() => tab = v),
+        ],
+      ),
+      body: IndexedStack(index: tab, children: _pages),
+      bottomNavigationBar: NavigationBar(
+        height: 66,
+        backgroundColor: Colors.white,
+        indicatorColor: navy.withOpacity(.10),
+        selectedIndex: 4 - tab,
+        onDestinationSelected: (v) => setState(() => tab = 4 - v),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: navy), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people, color: navy), label: 'الأصدقاء'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat, color: navy), label: 'الرسائل'),
-          NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications, color: navy), label: 'الإشعارات'),
           NavigationDestination(icon: Icon(Icons.account_circle_outlined), selectedIcon: Icon(Icons.account_circle, color: navy), label: 'حسابي'),
-        ]),
+          NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications, color: navy), label: 'الإشعارات'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat, color: navy), label: 'الرسائل'),
+          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people, color: navy), label: 'الأصدقاء'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: navy), label: 'الرئيسية'),
+        ],
+      ),
     ));
   }
   Widget _roundAction(IconData icon, VoidCallback action) => Padding(padding: const EdgeInsetsDirectional.only(start: 3), child: IconButton(style: IconButton.styleFrom(backgroundColor: pageBg), onPressed: action, icon: Icon(icon, size: 22)));
@@ -506,7 +607,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   }
 
   Widget _messagesPage() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
+    stream: FirebaseFirestore.instance.collection('publicProfiles').limit(50).snapshots(),
     builder: (context, snapshot) {
       if (snapshot.hasError) return const Center(child: Text('تعذر تحميل قائمة المستخدمين.'));
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -574,7 +675,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget feed() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').snapshots(),
+    stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').limit(60).snapshots(),
     builder: (context, snapshot) {
       final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(snapshot.data?.docs ?? const []);
       docs.sort((a, b) {
@@ -617,12 +718,19 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     },
   );
   Widget _storiesStrip() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('stories').where('expiresAt', isGreaterThan: Timestamp.now()).orderBy('expiresAt').snapshots(),
+    stream: FirebaseFirestore.instance.collection('stories').where('expiresAt', isGreaterThan: Timestamp.now()).orderBy('expiresAt').limit(30).snapshots(),
     builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return SizedBox(height: 112, child: Center(child: TextButton.icon(
+          onPressed: () => _addStory(),
+          icon: const Icon(Icons.add_circle_outline),
+          label: const Text('تعذر تحميل القصص — أضف قصتك'),
+        )));
+      }
       final docs = snapshot.data?.docs ?? [];
       return SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
         InkWell(onTap: _addStory, child: _story('قصتك', true)),
-        for (final d in docs) InkWell(onTap: () => _viewStory(d), child: _story(d.data()['authorId'] == widget.uid ? 'قصتك' : (d.data()['authorName'] ?? 'قصة').toString(), false)),
+        for (final d in docs.where((d) => d.data()['authorId'] != widget.uid)) InkWell(onTap: () => _viewStory(d), child: _story((d.data()['authorName'] ?? 'قصة').toString(), false, avatarUrl: (d.data()['authorAvatarUrl'] ?? '').toString())),
       ]));
     },
   );
@@ -637,12 +745,26 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     c.dispose();
     if (body == null || body.isEmpty) return;
     try {
+      var avatarUrl = '';
+      try {
+        final profile = await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).get();
+        avatarUrl = (profile.data()?['avatarUrl'] ?? '').toString();
+      } catch (_) {
+        // Story publishing does not depend on the optional avatar lookup.
+      }
       await FirebaseFirestore.instance.collection('stories').add({
-        'authorId': widget.uid, 'authorName': widget.user, 'body': body,
+        'authorId': widget.uid,
+        'authorName': widget.user,
+        'authorAvatarUrl': avatarUrl,
+        'body': body,
         'createdAt': FieldValue.serverTimestamp(),
         'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
       });
-    } catch (_) { if (mounted) info('تعذر نشر القصة', 'تحقق من قواعد Firestore واتصال الإنترنت.'); }
+    } on FirebaseException catch (e) {
+      if (mounted) info('تعذر نشر القصة', 'تعذر حفظ القصة في قاعدة البيانات. رمز الخطأ: ${e.code}');
+    } catch (_) {
+      if (mounted) info('تعذر نشر القصة', 'حدث خطأ غير متوقع أثناء النشر. تحقق من الاتصال وحاول مجدداً.');
+    }
   }
 
   Future<void> _viewStory(QueryDocumentSnapshot<Map<String, dynamic>> story) async {
@@ -658,9 +780,18 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   }
 
   Widget _quickAction(IconData icon, String label, Color color, VoidCallback action) => InkWell(onTap: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Row(children: [Icon(icon, color: color, size: 21), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])));
-  Widget _story(String name, bool own) => Container(width: 76, margin: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [
+  Widget _story(String name, bool own, {String avatarUrl = ''}) => Container(width: 76, margin: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [
     Stack(children: [
-      Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: own ? Colors.black12 : const Color(0xFF1877F2), width: 2.5)), child: CircleAvatar(radius: 29, backgroundColor: own ? const Color(0xFFE4E6EB) : const Color(0xFFDCE8E2), child: Icon(own ? Icons.add : Icons.person, color: own ? navy : const Color(0xFF536B60), size: 30))),
+      Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: own ? Colors.black12 : const Color(0xFF1877F2), width: 2.5)),
+        child: CircleAvatar(
+          radius: 29,
+          backgroundColor: own ? const Color(0xFFE4E6EB) : const Color(0xFFDCE8E2),
+          backgroundImage: avatarUrl.startsWith('https://') ? NetworkImage(avatarUrl) : null,
+          child: avatarUrl.startsWith('https://') ? null : Icon(own ? Icons.add : Icons.person, color: own ? navy : const Color(0xFF536B60), size: 30),
+        ),
+      ),
       if (own) const Positioned(bottom: 0, right: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF1877F2), child: Icon(Icons.add, size: 14, color: Colors.white))),
     ]),
     const SizedBox(height: 6), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -984,6 +1115,81 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     controller.dispose();
   }
 
+  Future<void> _showPostInteractions(String postId) async {
+    try {
+      final postRef = FirebaseFirestore.instance.collection('posts').doc(postId);
+      final likesSnap = await postRef.collection('likes').get();
+      final reactionsSnap = await postRef.collection('reactions').get();
+      final people = <String, Map<String, dynamic>>{};
+      for (final d in likesSnap.docs) {
+        people[d.id] = {'type': 'like', 'emoji': '👍'};
+      }
+      for (final d in reactionsSnap.docs) {
+        final type = (d.data()['type'] ?? '').toString();
+        final reaction = postReactions.firstWhere(
+          (r) => r['id'] == type,
+          orElse: () => postReactions.first,
+        );
+        people[d.id] = {'type': type, 'emoji': reaction['emoji']};
+      }
+      final profiles = await Future.wait(
+        people.keys.map((id) => FirebaseFirestore.instance.collection('publicProfiles').doc(id).get()),
+      );
+      final entries = <Map<String, String>>[];
+      for (var i = 0; i < profiles.length; i++) {
+        final data = profiles[i].data() ?? <String, dynamic>{};
+        entries.add({
+          'name': (data['displayName'] ?? 'مستخدم').toString(),
+          'avatar': (data['avatarUrl'] ?? '').toString(),
+          'emoji': (people[profiles[i].id]?['emoji'] ?? '👍').toString(),
+        });
+      }
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * .62,
+              child: Column(children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('الأشخاص الذين تفاعلوا', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: entries.isEmpty
+                      ? const Center(child: Text('لا توجد تفاعلات حتى الآن.'))
+                      : ListView.builder(
+                          itemCount: entries.length,
+                          itemBuilder: (_, i) {
+                            final item = entries[i];
+                            final avatar = item['avatar'] ?? '';
+                            return ListTile(
+                              leading: CircleAvatar(
+                                backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null,
+                                child: avatar.startsWith('https://') ? null : Text((item['name'] ?? 'م').characters.first),
+                              ),
+                              title: Text(item['name'] ?? 'مستخدم'),
+                              trailing: Text(item['emoji'] ?? '👍', style: const TextStyle(fontSize: 22)),
+                            );
+                          },
+                        ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    } on FirebaseException catch (e) {
+      if (mounted) info('تعذر عرض المتفاعلين', 'رمز الخطأ: ${e.code}');
+    } catch (_) {
+      if (mounted) info('تعذر عرض المتفاعلين', 'تحقق من الاتصال ثم حاول مرة أخرى.');
+    }
+  }
+
   Widget _postCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final p = doc.data();
     final postId = doc.id;
@@ -1004,7 +1210,16 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             final myReaction = mine.isEmpty ? null : (mine.first.data()['type'] ?? '').toString();
             return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        CircleAvatar(radius: 21, backgroundColor: navy, child: Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        CircleAvatar(
+          radius: 21,
+          backgroundColor: navy,
+          backgroundImage: (p['authorAvatarUrl'] ?? '').toString().startsWith('https://')
+              ? NetworkImage((p['authorAvatarUrl'] ?? '').toString())
+              : null,
+          child: (p['authorAvatarUrl'] ?? '').toString().startsWith('https://')
+              ? null
+              : Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        ),
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
@@ -1033,17 +1248,31 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         builder: (context, commentsSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('posts').doc(postId).collection('shares').snapshots(),
           builder: (context, sharesSnap) => Row(children: [
-            const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)), const SizedBox(width: 5),
-            Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
-            if (reactionDocs.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Flexible(child: Wrap(spacing: 4, children: [
-                for (final reaction in postReactions)
-                  if (reactionDocs.where((d) => d.data()['type'] == reaction['id']).isNotEmpty)
-                    Text("${reaction['emoji']} ${reactionDocs.where((d) => d.data()['type'] == reaction['id']).length}", style: const TextStyle(fontSize: 11)),
-              ])),
-            ],
-            const Spacer(),
+            Expanded(
+              child: InkWell(
+                onTap: () => _showPostInteractions(postId),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    const Icon(Icons.thumb_up, size: 16, color: Color(0xFF1877F2)),
+                    const SizedBox(width: 5),
+                    Text(likes, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                    if (reactionDocs.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Flexible(child: Wrap(spacing: 4, children: [
+                        for (final reaction in postReactions)
+                          if (reactionDocs.where((d) => d.data()['type'] == reaction['id']).isNotEmpty)
+                            Text("${reaction['emoji']} ${reactionDocs.where((d) => d.data()['type'] == reaction['id']).length}", style: const TextStyle(fontSize: 11)),
+                      ])),
+                    ],
+                    const SizedBox(width: 4),
+                    const Text('عرض المتفاعلين', style: TextStyle(color: Colors.black45, fontSize: 10)),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             Text('${commentsSnap.data?.docs.length ?? 0} تعليق', style: const TextStyle(color: Colors.black54, fontSize: 12)),
             const SizedBox(width: 12),
             Text('${sharesSnap.data?.docs.length ?? 0} مشاركة', style: const TextStyle(color: Colors.black54, fontSize: 12)),
@@ -1371,38 +1600,263 @@ class _FriendsPageState extends State<FriendsPage> {
 }
 
 
-class FollowListsPage extends StatelessWidget {
-  const FollowListsPage({super.key,required this.uid});
+class FollowListsPage extends StatefulWidget {
+  const FollowListsPage({super.key, required this.uid});
   final String uid;
   @override
-  Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
-    backgroundColor:pageBg,appBar:AppBar(backgroundColor:Colors.white,title:const Text('المتابعون والمتابَعون')),
-    body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-      stream:FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:uid).snapshots(),
-      builder:(context,following)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-        stream:FirebaseFirestore.instance.collection('follows').where('followingId',isEqualTo:uid).snapshots(),
-        builder:(context,followers)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-          stream:FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
-          builder:(context,users){
-            if(following.hasError||followers.hasError||users.hasError)return const Center(child:Text('تعذر تحميل قوائم المتابعة.'));
-            if(!following.hasData||!followers.hasData||!users.hasData)return const Center(child:CircularProgressIndicator());
-            final people={for(final p in users.data!.docs)p.id:p};
-            final followingIds=following.data!.docs.map((d)=>(d.data()['followingId']??'').toString()).toSet();
-            final followerIds=followers.data!.docs.map((d)=>(d.data()['followerId']??'').toString()).toSet();
-            return ListView(children:[
-              Padding(padding:const EdgeInsets.all(14),child:Text('أتابع (${followingIds.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),
-              for(final id in followingIds) if(people[id]!=null) ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text((people[id]!.data()['displayName']??'مستخدم').toString()),subtitle:const Text('أتابعه')),
-              const Divider(),
-              Padding(padding:const EdgeInsets.all(14),child:Text('يتابعونني (${followerIds.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),
-              for(final id in followerIds) if(people[id]!=null) ListTile(leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text((people[id]!.data()['displayName']??'مستخدم').toString()),subtitle:const Text('يتابعني')),
-            ]);
-          },
+  State<FollowListsPage> createState() => _FollowListsPageState();
+}
+
+class _FollowListsPageState extends State<FollowListsPage> {
+  int selectedTab = 0;
+  String searchText = '';
+  bool showInfo = true;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _followingStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _followersStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _friendsStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _peopleStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final db = FirebaseFirestore.instance;
+    _followingStream = db.collection('follows').where('followerId', isEqualTo: widget.uid).snapshots();
+    _followersStream = db.collection('follows').where('followingId', isEqualTo: widget.uid).snapshots();
+    _friendsStream = db.collection('friendships').where('members', arrayContains: widget.uid).snapshots();
+    _peopleStream = db.collection('publicProfiles').limit(200).snapshots();
+  }
+
+  Future<void> _sendFriendRequest(String targetUid, String targetName) async {
+    final db = FirebaseFirestore.instance;
+    final request = db.collection('friendRequests').doc('${widget.uid}_$targetUid');
+    try {
+      final existing = await request.get();
+      if (existing.exists) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('يوجد طلب صداقة سابق بينكما.')));
+        return;
+      }
+      final myName = FirebaseAuth.instance.currentUser?.displayName ?? 'مستخدم';
+      await request.set({
+        'fromUid': widget.uid,
+        'fromName': myName,
+        'toUid': targetUid,
+        'toName': targetName,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await db.collection('notifications').add({
+        'recipientId': targetUid,
+        'actorId': widget.uid,
+        'actorName': myName,
+        'type': 'friend_request',
+        'body': 'أرسل إليك طلب صداقة.',
+        'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال طلب الصداقة.')));
+    } on FirebaseException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال الطلب (${e.code}).')));
+    }
+  }
+
+  Future<void> _toggleFollow(String targetUid, bool isFollowing) async {
+    final db = FirebaseFirestore.instance;
+    final ref = db.collection('follows').doc('${widget.uid}_$targetUid');
+    try {
+      if (isFollowing) {
+        await ref.delete();
+      } else {
+        await ref.set({
+          'followerId': widget.uid,
+          'followingId': targetUid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        final myName = FirebaseAuth.instance.currentUser?.displayName ?? 'مستخدم';
+        await db.collection('notifications').add({
+          'recipientId': targetUid,
+          'actorId': widget.uid,
+          'actorName': myName,
+          'type': 'follow',
+          'body': 'بدأ بمتابعتك.',
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } on FirebaseException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت المتابعة (${e.code}).')));
+    }
+  }
+
+  Widget _avatar(Map<String, dynamic> data) {
+    final url = (data['avatarUrl'] ?? '').toString();
+    return CircleAvatar(
+      radius: 24,
+      backgroundColor: const Color(0xFFE4E6EB),
+      backgroundImage: url.startsWith('https://') ? NetworkImage(url) : null,
+      child: url.startsWith('https://') ? null : const Icon(Icons.person, color: navy),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('شيخو')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _followingStream,
+        builder: (context, following) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _followersStream,
+          builder: (context, followers) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _friendsStream,
+            builder: (context, friends) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _peopleStream,
+              builder: (context, people) {
+                if (following.hasError || followers.hasError || friends.hasError || people.hasError) {
+                  return const Center(child: Text('تعذر تحميل القائمة. تحقق من الاتصال وقواعد Firestore.'));
+                }
+                if (!following.hasData || !followers.hasData || !friends.hasData || !people.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final followingIds = following.data!.docs.map((d) => (d.data()['followingId'] ?? '').toString()).where((id) => id.isNotEmpty).toSet();
+                final followerIds = followers.data!.docs.map((d) => (d.data()['followerId'] ?? '').toString()).where((id) => id.isNotEmpty).toSet();
+                final friendIds = <String>{};
+                for (final doc in friends.data!.docs) {
+                  for (final id in List<String>.from(doc.data()['members'] ?? const [])) {
+                    if (id != widget.uid) friendIds.add(id);
+                  }
+                }
+                final byId = {for (final person in people.data!.docs) person.id: person};
+                Set<String> selectedIds;
+                switch (selectedTab) {
+                  case 0: selectedIds = followerIds; break;
+                  case 1: selectedIds = followingIds; break;
+                  case 2: selectedIds = friendIds; break;
+                  default:
+                    selectedIds = byId.keys.toSet()
+                      ..remove(widget.uid)
+                      ..removeAll(followerIds)
+                      ..removeAll(followingIds)
+                      ..removeAll(friendIds);
+                }
+                final normalizedSearch = searchText.trim().toLowerCase();
+                final visible = selectedIds
+                    .where((id) => byId.containsKey(id))
+                    .map((id) => byId[id]!)
+                    .where((person) => (person.data()['displayName'] ?? '').toString().toLowerCase().contains(normalizedSearch))
+                    .toList()
+                  ..sort((a, b) => (a.data()['displayName'] ?? '').toString().compareTo((b.data()['displayName'] ?? '').toString()));
+                final count = selectedTab == 0 ? followerIds.length
+                    : selectedTab == 1 ? followingIds.length
+                    : selectedTab == 2 ? friendIds.length : visible.length;
+                const labels = ['المتابعون', 'المتابعة', 'الأصدقاء', 'الاقتراحات'];
+                return Column(children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Row(children: [
+                      for (final entry in labels.asMap().entries)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: ChoiceChip(
+                            label: Text(entry.value),
+                            selected: selectedTab == entry.key,
+                            selectedColor: const Color(0xFFE7F1FF),
+                            labelStyle: TextStyle(color: selectedTab == entry.key ? const Color(0xFF1877F2) : Colors.black87, fontWeight: FontWeight.w600),
+                            onSelected: (_) => setState(() => selectedTab = entry.key),
+                          ),
+                        ),
+                    ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                    child: TextField(
+                      onChanged: (value) => setState(() => searchText = value),
+                      decoration: InputDecoration(
+                        hintText: 'بحث',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: const Color(0xFFF0F2F5),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text('$count ${labels[selectedTab]}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  if (showInfo && selectedTab == 0)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFFF0F2F5), borderRadius: BorderRadius.circular(14)),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                          Text('حول عدد المتابعين', style: TextStyle(fontWeight: FontWeight.bold)),
+                          SizedBox(height: 4),
+                          Text('هنا تظهر الحسابات التي تتابعك، ويمكنك فتح ملفاتهم الشخصية أو إرسال طلب صداقة.', style: TextStyle(height: 1.4)),
+                        ])),
+                        IconButton(onPressed: () => setState(() => showInfo = false), icon: const Icon(Icons.close, color: Colors.black54)),
+                      ]),
+                    ),
+                  Expanded(
+                    child: visible.isEmpty
+                        ? Center(child: Text(normalizedSearch.isEmpty ? 'لا توجد حسابات في هذه القائمة بعد.' : 'لا توجد نتائج مطابقة للبحث.'))
+                        : ListView.separated(
+                            itemCount: visible.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1, indent: 16, endIndent: 16),
+                            itemBuilder: (context, index) {
+                              final person = visible[index];
+                              final data = person.data();
+                              final name = (data['displayName'] ?? 'مستخدم').toString();
+                              final isFollowing = followingIds.contains(person.id);
+                              final isFriend = friendIds.contains(person.id);
+                              Widget? action;
+                              if (selectedTab == 1) {
+                                action = TextButton(onPressed: () => _toggleFollow(person.id, isFollowing), child: const Text('إلغاء المتابعة'));
+                              } else if (selectedTab == 2) {
+                                action = const Chip(label: Text('صديق'), visualDensity: VisualDensity.compact);
+                              } else if (!isFriend) {
+                                action = FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1877F2), foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+                                  onPressed: () => _sendFriendRequest(person.id, name),
+                                  child: const Text('إضافة صديق'),
+                                );
+                              }
+                              return ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+                                leading: _avatar(data),
+                                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                subtitle: Text(selectedTab == 0 ? 'يتابعك' : selectedTab == 1 ? 'تتابعه' : selectedTab == 2 ? 'صديق' : 'اقتراح لك'),
+                                trailing: action,
+                                onTap: () => showDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => Directionality(
+                                    textDirection: TextDirection.rtl,
+                                    child: AlertDialog(
+                                      title: Text(name),
+                                      content: Text((data['bio'] ?? 'لا توجد نبذة شخصية.').toString()),
+                                      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ]);
+              },
+            ),
+          ),
         ),
       ),
     ),
-  ));
+  );
 }
-
 
 class BlockedUsersPage extends StatelessWidget {
   const BlockedUsersPage({super.key, required this.uid});
@@ -2259,8 +2713,14 @@ class _ChatPageState extends State<ChatPage> {
       });
       await batch.commit();
       await _createInAppNotification(actorId: widget.myUid, actorName: widget.myName, recipientId: widget.otherUid, type: 'message', body: 'أرسل إليك رسالة صوتية.');
+    } on FirebaseException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('رفضت قاعدة البيانات الرسالة الصوتية (${e.code}). حدّث القواعد ثم أعد المحاولة.')),
+      );
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال التسجيل. حاول تسجيل رسالة أقصر أو تحقق من اتصالك.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر إرسال التسجيل. حاول تسجيل رسالة أقصر أو تحقق من إذن الميكروفون والاتصال.')),
+      );
     } finally {
       if (path != null) { try { final file = File(path); if (await file.exists()) await file.delete(); } catch (_) {} }
       if (mounted) setState(() { _sending = false; _voiceFilePath = null; });

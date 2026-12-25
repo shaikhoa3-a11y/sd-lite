@@ -4,6 +4,12 @@
   "private": true,
   "scripts": {
     "build": "npm --prefix backend install && npm --prefix backend run build",
-    "start": "npm --prefix backend start"
+    "start": "npm --prefix backend start",
+    "test:rules": "node scripts/test-firestore-rules.cjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.1.0",
+    "firebase-tools": "^13.29.1"
   }
 }

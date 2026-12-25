@@ -58,5 +58,28 @@ This checklist distinguishes code already present from launch blockers that requ
 - Configure a production signing key securely in GitHub Actions secrets or the chosen secure build environment. Never commit the keystore or passwords.
 - Build, install, and verify a signed release APK/AAB. The existing CI artifact is a debug APK and is not suitable as the Play Store production artifact.
 
+## Social-core repair pass — 2026-12-25
+
+The following changes are present on branch `fix/social-core-ux-2026-12-25` and must pass the Android build before they are considered build-verified:
+
+- The direct-message Firestore create rule now accepts either a bounded text message or a voice message with a bounded Base64 payload and a duration from 1 to 30 seconds. Text-message authorization remains intact.
+- A Firestore Emulator CI workflow now tests story creation, voice-message creation, text-message creation, reactions, and denial of client-side owner self-promotion. The emulator authorization workflow passed on this branch.
+- Post interaction summaries are tappable and open the people who liked or reacted to that post.
+- The profile destination is placed at the far right in the Arabic bottom navigation and is also accessible from the app bar.
+- The followers/following screen has been redesigned around the supplied Arabic reference: tabs, search, follower count, explanatory card, profile avatars, and friend-request actions.
+- Story cards can show the author's profile image; story write errors now display the Firebase error code.
+- Startup paints a branded loading screen while Firebase initializes; the persisted session check no longer performs a blocking network reload at every app start.
+- Main navigation pages and their Firestore streams are retained across tab changes; feed and people lists are bounded to reduce initial query load.
+
+Important: the emulator test proves the repository rules, not that those rules are already deployed to the live Firebase project. The updated `firestore.rules` must be deployed to `sd-lite-911b9` before the voice-message fix is active for users.
+
+## Still not complete after this repair pass
+
+- Device-gallery image/video upload for posts, stories, chats, profile and cover images still needs a configured, security-reviewed external media provider. Firebase Storage is intentionally not enabled on Spark.
+- FCM background push notifications and notification sounds are not configured.
+- Full English localization and a language selector remain incomplete.
+- The owner dashboard still needs complete user/moderator management, issue handling, and statistics.
+- Privacy enforcement, account/data deletion, legal disclosures, two-account device tests, and production signing remain release gates.
+
 ## Current release decision
-**Not ready for public launch yet.** The developer attribution has been added in-app, but the privacy exposure, media/push configuration, localization, legal requirements, production signing, and end-to-end tests remain open. Keep Firebase on Spark and do not represent a debug APK as a production release.
+**Not ready for public launch yet.** The social-core repair branch has emulator rule coverage, but the Android build, live rules deployment, media provider, FCM, English localization, admin completeness, legal requirements, and real-device end-to-end tests remain open. Signing remains deliberately deferred until these checks are complete.
