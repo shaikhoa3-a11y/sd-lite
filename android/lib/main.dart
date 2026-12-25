@@ -2822,10 +2822,6 @@ class _SearchPageState extends State<SearchPage> {
                             PopupMenuItem(value: 'report', child: Text('الإبلاغ عن المستخدم')),
                           ],
                         ),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
-                          myUid: widget.uid, myName: widget.userName, otherUid: person.id,
-                          otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
-                        ))),
                       ),
                   ],
                   if (posts.isNotEmpty) ...[
