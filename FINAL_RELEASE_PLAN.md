@@ -36,7 +36,7 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - [ ] Finish and test post create/edit/delete/audience behavior.
 - [ ] Finish story create/view/delete and expiry behavior.
 - [ ] Test comments, replies, reactions, and notifications.
-- [ ] Finish group moderator capabilities (member removal, moderation actions, and clearly defined permissions) or explicitly scope moderators to the features actually implemented.
+- [x] Scope initial moderator permission: moderators and the group owner can delete group messages; editing is sender-only and membership/role management remains owner-only. [ ] Decide whether to add member removal, join approvals, and other moderation actions.
 - [ ] Verify direct and group chat membership, edits/deletes, delivery/read state, offline behavior, and blocked-user behavior.
 - [ ] Make mention labels navigable to profiles and test the maximum selection and recipient preference.
 - [ ] Add proper empty/error/loading states and handle Firestore indexes and permission errors.
