@@ -91,5 +91,7 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 
 ## Latest security follow-up (2026-12-25)
 - Conversation creation now has a field allowlist and validates direct chats separately from groups. Group creator identity and owner role must match the authenticated creator; direct chats cannot carry group metadata.
-- Emulator tests were added for valid and forged conversation creation cases. Validation is pending the current Firestore Rules CI runs #31 and #32; do not publish these rules until the runs pass and the full query/multi-account matrix is completed.
+- Emulator tests were added for valid and forged conversation creation cases. Firestore Rules CI runs #31 and #32 both passed. The broader query/multi-account matrix and manual review/publication are still required.
 - Backend TypeScript compile CI now runs on `zuno-final-batch`; the first branch run passed.
+
+- A manual signed-AAB workflow is prepared and documented in `android/docs/RELEASE_SIGNING.md`. It requires the owner to configure a private upload keystore through four GitHub Actions secrets. The workflow has not yet been run; no signed release artifact exists.
