@@ -109,7 +109,6 @@ jobs:
           )
           path.write_text(source)
           PY
-          rm -f build_app/android/key.properties
 
       - name: Resolve Flutter dependencies
         working-directory: build_app
@@ -126,6 +125,10 @@ jobs:
       - name: Build signed Android App Bundle
         working-directory: build_app
         run: flutter build appbundle --release
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f build_app/android/key.properties build_app/android/app/upload-keystore.jks
 
       - name: Upload signed AAB artifact
         uses: actions/upload-artifact@v4
