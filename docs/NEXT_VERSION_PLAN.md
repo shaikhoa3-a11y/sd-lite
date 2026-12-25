@@ -89,6 +89,7 @@ Only trusted project owners should create documents in `admins`. The first owner
 ## Remaining release gates (do not mark complete prematurely)
 
 - English translations and a user-facing language selector are not yet implemented across the hard-coded Arabic UI.
+- Android registration currently uses Firebase's email verification link. The backend's six-digit email-code API is implemented separately but is not yet connected to the Android registration screens; this requires a deployed API URL and an Android integration/test pass.
 - Photo/video/avatar/cover uploads remain deferred; ImageKit signing is present in the backend, but the Flutter upload client, server-side post-upload verification, and deletion flow are not yet integrated.
 - FCM push delivery is not enabled; current notifications are Firestore in-app records only. Background sounds require FCM configuration and device testing.
 - Notification sound selection requires bundled audio assets and a playback/notification plugin; do not represent a generic UI click as a notification tone.
