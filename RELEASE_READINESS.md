@@ -25,6 +25,7 @@ This checklist distinguishes code already present from launch blockers that requ
 - Expanded profile presentation: cover/avatar image URLs, bio below the display name, selectable hobby chips, and live friend/follower/following counters.
 - Added an in-app privacy settings screen for profile visibility preference, default post audience preference, friend-request preference, and tagging preference. These settings are currently stored as preferences; enforcement for friends-only profile/post visibility and tagging still requires the corresponding query, mention, and Firestore-rule work before those controls can be represented as fully enforced privacy features.
 - Arabic-first social app with text posts, stories, comments/replies, reactions, friend/follow flows, direct/group conversations, blocking/reporting, admin dashboard UI, and Firestore in-app notifications.
+- Added a password-reset email request action to the login screen using Firebase Authentication. This is implemented in source but still requires a real-device/email-delivery test.
 - Developer credit on the app loading screen and login screen.
 - An in-app About page with developer attribution and a preliminary privacy notice.
 
