@@ -112,3 +112,8 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - Firestore Rules CI runs #31 and #32 remain the latest verified rules-emulator runs (both successful, 23 tests reported). Comparing their latest tested commit to the Android #103 commit shows no subsequent changes to `firestore.rules` or `firestore.rules.test.mjs`; this does not constitute a full multi-account/device test or Firebase deployment.
 - The build confirms compilation and the repository's current automated Flutter tests only. It does not prove Firebase rules publication, owner bootstrap, real-device behavior, data deletion, media/push delivery, production signing, or Play compliance.
 - Release decision remains **NOT READY for public launch** until the remaining release gates below are closed.
+
+
+## Production signing diagnostic — 2026-12-25
+- Inspected signed-release workflow run #2 (ID `51741019058`). The secret-presence validation passed, but decoding `ANDROID_KEYSTORE_BASE64` failed with `base64: invalid input`; Gradle signing, tests, signed AAB build, and artifact upload were skipped. The workflow cleaned up temporary signing files.
+- This indicates the keystore Base64 secret is malformed, truncated, or contains unsupported characters/formatting; it does not establish that the alias/password values are correct. Do not paste any secret or keystore into chat. The owner must re-encode the original `.jks` file as one uninterrupted Base64 string and replace the GitHub secret, then rerun the signed-release workflow.
