@@ -1239,19 +1239,38 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             final myReaction = mine.isEmpty ? null : (mine.first.data()['type'] ?? '').toString();
             return Container(color: Colors.white, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(14, 13, 14, 7), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        CircleAvatar(radius: 21, backgroundColor: navy, child: Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => p['authorId'] == widget.uid
+              ? setState(() => tab = 4)
+              : Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfilePage(
+                  profileUid: (p['authorId'] ?? '').toString(),
+                  viewerUid: widget.uid,
+                  viewerName: widget.user,
+                ))),
+          child: CircleAvatar(radius: 21, backgroundColor: navy, child: Text(author.isNotEmpty ? author.characters.first : 'ش', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        ),
         const SizedBox(width: 9),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          const SizedBox(height: 2),
-          Row(children: [
-            Text(postTime, style: const TextStyle(color: Colors.black54, fontSize: 11)),
-            const SizedBox(width: 5),
-            Icon(p['audience'] == 'onlyMe' ? Icons.lock_outline : Icons.public, color: Colors.black45, size: 13),
-            const SizedBox(width: 4),
-            Text(p['audience'] == 'onlyMe' ? 'أنا فقط' : 'عام', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+        Expanded(child: InkWell(
+          onTap: () => p['authorId'] == widget.uid
+              ? setState(() => tab = 4)
+              : Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfilePage(
+                  profileUid: (p['authorId'] ?? '').toString(),
+                  viewerUid: widget.uid,
+                  viewerName: widget.user,
+                ))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            const SizedBox(height: 2),
+            Row(children: [
+              Text(postTime, style: const TextStyle(color: Colors.black54, fontSize: 11)),
+              const SizedBox(width: 5),
+              Icon(p['audience'] == 'onlyMe' ? Icons.lock_outline : Icons.public, color: Colors.black45, size: 13),
+              const SizedBox(width: 4),
+              Text(p['audience'] == 'onlyMe' ? 'أنا فقط' : 'عام', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+            ]),
           ]),
-        ])),
+        )),
         if (p['authorId'] == widget.uid)
           PopupMenuButton<String>(
             onSelected: (v) => v == 'edit' ? _editPost(postId, p) : _deletePost(postId),
