@@ -239,14 +239,20 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       final ref = FirebaseFirestore.instance.collection('users').doc(widget.uid);
       final existing = await ref.get();
       final visible = existing.data()?['showOnlineStatus'] != false;
-      await ref.set({
+      final profile = {
         'uid': widget.uid,
-        'displayName': widget.user,
+        'displayName': (existing.data()?['displayName'] ?? widget.user).toString(),
+        'nickname': (existing.data()?['nickname'] ?? '').toString(),
+        'bio': (existing.data()?['bio'] ?? '').toString(),
+        'hobbies': (existing.data()?['hobbies'] ?? '').toString(),
         'showOnlineStatus': visible,
         'isOnline': visible,
         'lastSeen': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      };
+      await ref.set(profile, SetOptions(merge: true));
+      await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid)
+          .set(profile, SetOptions(merge: true));
     } catch (_) {
       // Profile sync can be retried on the next app launch.
     }
@@ -257,18 +263,24 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   Future<void> _markOffline() async {
     try {
-      await FirebaseFirestore.instance.collection('users').doc(widget.uid).set({
-        'isOnline': false, 'lastSeen': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      final batch = FirebaseFirestore.instance.batch();
+      final offline = {'isOnline': false, 'lastSeen': FieldValue.serverTimestamp()};
+      batch.set(FirebaseFirestore.instance.collection('users').doc(widget.uid), offline, SetOptions(merge: true));
+      batch.set(FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid), offline, SetOptions(merge: true));
+      await batch.commit();
     } catch (_) {}
   }
 
   Future<void> _updatePresence(bool enabled) async {
     try {
-      await FirebaseFirestore.instance.collection('users').doc(widget.uid).set({
+      final batch = FirebaseFirestore.instance.batch();
+      final presence = {
         'showOnlineStatus': enabled, 'isOnline': enabled,
         'lastSeen': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      };
+      batch.set(FirebaseFirestore.instance.collection('users').doc(widget.uid), presence, SetOptions(merge: true));
+      batch.set(FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid), presence, SetOptions(merge: true));
+      await batch.commit();
     } catch (_) {
       if (mounted) info('تعذر تحديث الإعداد', 'تحقق من اتصال الإنترنت ثم حاول مجدداً.');
     }
@@ -279,9 +291,11 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       FirebaseFirestore.instance.collection('users').doc(widget.uid).get().then((snap) {
         if (snap.data()?['showOnlineStatus'] != false) {
-          FirebaseFirestore.instance.collection('users').doc(widget.uid).set({
-            'isOnline': true, 'lastSeen': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
+          final online = {'isOnline': true, 'lastSeen': FieldValue.serverTimestamp()};
+          final batch = FirebaseFirestore.instance.batch();
+          batch.set(FirebaseFirestore.instance.collection('users').doc(widget.uid), online, SetOptions(merge: true));
+          batch.set(FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid), online, SetOptions(merge: true));
+          batch.commit();
         }
       }).catchError((_) {});
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive || state == AppLifecycleState.detached) {
@@ -443,7 +457,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   }
 
   Widget _messagesPage() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('users').snapshots(),
+    stream: FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
     builder: (context, snapshot) {
       if (snapshot.hasError) return const Center(child: Text('تعذر تحميل قائمة المستخدمين.'));
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -1070,6 +1084,13 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       try {
         final updates = <String, dynamic>{for (final e in fields.entries) e.key: e.value.text.trim(), 'updatedAt': FieldValue.serverTimestamp()};
         await FirebaseFirestore.instance.collection('users').doc(widget.uid).set(updates, SetOptions(merge: true));
+        final publicUpdates = <String, dynamic>{
+          for (final key in ['displayName', 'nickname', 'bio', 'hobbies'])
+            key: fields[key]!.text.trim(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid)
+            .set(publicUpdates, SetOptions(merge: true));
         final newName = fields['displayName']!.text.trim();
         if (newName.length >= 2 && newName != widget.user) {
           await FirebaseAuth.instance.currentUser?.updateDisplayName(newName);
@@ -1284,7 +1305,7 @@ class _FriendsPageState extends State<FriendsPage> {
     builder:(context,incoming)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
       stream:FirebaseFirestore.instance.collection('friendships').where('members',arrayContains:widget.uid).snapshots(),
       builder:(context,friends)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-        stream:FirebaseFirestore.instance.collection('users').snapshots(),
+        stream:FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
         builder:(context,people) {
           if(incoming.hasError||friends.hasError||people.hasError) return const Center(child:Text('تعذر تحميل الأصدقاء. راجع قواعد Firestore.'));
           if(!incoming.hasData||!friends.hasData||!people.hasData) return const Center(child:CircularProgressIndicator());
@@ -1347,7 +1368,7 @@ class FollowListsPage extends StatelessWidget {
       builder:(context,following)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
         stream:FirebaseFirestore.instance.collection('follows').where('followingId',isEqualTo:uid).snapshots(),
         builder:(context,followers)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-          stream:FirebaseFirestore.instance.collection('users').snapshots(),
+          stream:FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
           builder:(context,users){
             if(following.hasError||followers.hasError||users.hasError)return const Center(child:Text('تعذر تحميل قوائم المتابعة.'));
             if(!following.hasData||!followers.hasData||!users.hasData)return const Center(child:CircularProgressIndicator());
@@ -1386,7 +1407,7 @@ class BlockedUsersPage extends StatelessWidget {
           final ids = blocks.data!.docs.map((d) => (d.data()['blockedId'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
           if (ids.isEmpty) return const Center(child: Text('لا يوجد مستخدمون محظورون.'));
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance.collection('users').snapshots(),
+            stream: FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
             builder: (context, users) {
               if (users.hasError) return const Center(child: Text('تعذر تحميل بيانات المستخدمين.'));
               if (!users.hasData) return const Center(child: CircularProgressIndicator());
@@ -1716,7 +1737,7 @@ class _SearchPageState extends State<SearchPage> {
         ),
         Expanded(
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance.collection('users').snapshots(),
+            stream: FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
             builder: (context, userSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: FirebaseFirestore.instance.collection('posts').where('audience', isEqualTo: 'public').snapshots(),
               builder: (context, postSnap) {
@@ -1918,7 +1939,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة المجموعة متاحة لمنشئها حالياً.')));
         return;
       }
-      final usersSnap = await FirebaseFirestore.instance.collection('users').get();
+      final usersSnap = await FirebaseFirestore.instance.collection('publicProfiles').get();
       final people = usersSnap.docs;
       final selected = <String>{...List<String>.from(groupData['memberIds'] ?? const [])};
       final nameController = TextEditingController(text: (groupData['groupName'] ?? currentGroupName).toString());
