@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'admin_management_page.dart';
+import 'admin_users_page.dart';
 
 const navy = Color(0xFF123E31);
 const pageBg = Color(0xFFF0F2F5);
@@ -56,6 +57,7 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   late Future<User?> _session;
+  bool _accountSuspended = false;
 
   @override
   void initState() {
@@ -71,6 +73,12 @@ class _AuthGateState extends State<AuthGate> {
     await user.reload();
     user = auth.currentUser;
     if (user == null || !user.emailVerified) {
+      await auth.signOut();
+      return null;
+    }
+    final account = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+    if (account.data()?['isSuspended'] == true) {
+      _accountSuspended = true;
       await auth.signOut();
       return null;
     }
@@ -96,7 +104,7 @@ class _AuthGateState extends State<AuthGate> {
         );
       }
       final user = snapshot.data;
-      if (user == null) return const LoginPage();
+      if (user == null) return LoginPage(initialMessage: _accountSuspended ? 'تم إيقاف هذا الحساب من إدارة ZUNO. إذا كنت ترى أن ذلك بالخطأ، تواصل مع الدعم.' : '');
       return MainPage(
         uid: user.uid,
         user: user.displayName?.isNotEmpty == true
@@ -108,7 +116,8 @@ class _AuthGateState extends State<AuthGate> {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.initialMessage = ''});
+  final String initialMessage;
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -117,6 +126,12 @@ class _LoginPageState extends State<LoginPage> {
   final name = TextEditingController(), email = TextEditingController(), password = TextEditingController();
   bool register = false, hide = true, busy = false;
   String message = '';
+
+  @override
+  void initState() {
+    super.initState();
+    message = widget.initialMessage;
+  }
 
   @override
   void dispose() {
@@ -166,6 +181,15 @@ class _LoginPageState extends State<LoginPage> {
           await user?.sendEmailVerification();
           await FirebaseAuth.instance.signOut();
           if (mounted) setState(() => message = 'يجب تأكيد بريدك أولاً. أرسلنا رابط تحقق جديداً إلى بريدك.');
+          return;
+        }
+        final account = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+        if (account.data()?['isSuspended'] == true) {
+          final reason = (account.data()?['suspensionReason'] ?? '').toString();
+          await FirebaseAuth.instance.signOut();
+          if (mounted) setState(() => message = reason.isEmpty
+              ? 'تم إيقاف هذا الحساب من إدارة ZUNO. تواصل مع الدعم للمراجعة.'
+              : 'تم إيقاف هذا الحساب. السبب: $reason');
           return;
         }
         if (mounted) {
@@ -1879,6 +1903,18 @@ class AdminDashboardPage extends StatelessWidget {
                       )),
                     ),
                   ),
+                Card(
+                  color: Colors.white,
+                  child: ListTile(
+                    leading: const Icon(Icons.people_alt_outlined, color: navy),
+                    title: const Text('إدارة المستخدمين'),
+                    subtitle: const Text('مراجعة الحسابات وإيقافها أو إعادة تفعيلها مع سجل تدقيق'),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => AdminUsersPage(actorId: uid),
+                    )),
+                  ),
+                ),
                 Padding(padding: const EdgeInsets.all(6), child: Text('البلاغات المفتوحة: ${items.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                 if (items.isEmpty)
                   const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد بلاغات مفتوحة حالياً.')),
@@ -2372,21 +2408,25 @@ class _GroupChatPageState extends State<GroupChatPage> {
     try {
       final groupSnap = await ref.get();
       final groupData = groupSnap.data() ?? <String, dynamic>{};
-      if (groupData['createdBy'] != widget.myUid) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة المجموعة متاحة لمنشئها حالياً.')));
+      final currentRoles = Map<String, dynamic>.from(groupData['memberRoles'] ?? const <String, dynamic>{});
+      final isOwner = groupData['createdBy'] == widget.myUid || currentRoles[widget.myUid] == 'owner';
+      final isModerator = currentRoles[widget.myUid] == 'moderator';
+      if (!isOwner && !isModerator) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة المجموعة متاحة للمالك والمشرفين فقط.')));
         return;
       }
       final usersSnap = await FirebaseFirestore.instance.collection('publicProfiles').get();
       final people = usersSnap.docs;
       final selected = <String>{...List<String>.from(groupData['memberIds'] ?? const [])};
-      final roles = Map<String, dynamic>.from(groupData['memberRoles'] ?? const <String, dynamic>{});
+      final roles = currentRoles;
       final moderators = <String>{for (final entry in roles.entries) if (entry.value == 'moderator') entry.key};
       final nameController = TextEditingController(text: (groupData['groupName'] ?? currentGroupName).toString());
       final save = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
         builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
           title: const Text('إدارة المجموعة'),
           content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: nameController, decoration: const InputDecoration(labelText: 'اسم المجموعة')),
+            TextField(controller: nameController, enabled: isOwner,
+              decoration: const InputDecoration(labelText: 'اسم المجموعة')),
             const SizedBox(height: 10),
             const Align(alignment: Alignment.centerRight, child: Text('الأعضاء')),
             SizedBox(height: 300, child: ListView(children: [
@@ -2399,7 +2439,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
                       if (v == true) { selected.add(person.id); } else { selected.remove(person.id); moderators.remove(person.id); }
                     }),
                   ),
-                  if (selected.contains(person.id) && person.id != widget.myUid)
+                  if (isOwner && selected.contains(person.id) && person.id != widget.myUid)
                     SwitchListTile(
                       dense: true,
                       contentPadding: const EdgeInsetsDirectional.only(start: 30, end: 8),
@@ -2422,14 +2462,17 @@ class _GroupChatPageState extends State<GroupChatPage> {
         if (selected.contains(person.id)) memberNames[person.id] = (person.data()['displayName'] ?? 'مستخدم').toString();
       }
       memberNames[widget.myUid] = widget.myName;
+      final updatedRoles = isOwner
+          ? {for (final id in selected) id: id == widget.myUid ? 'owner' : moderators.contains(id) ? 'moderator' : 'member'}
+          : roles;
       await ref.update({
-        'groupName': nameController.text.trim(),
+        'groupName': isOwner ? nameController.text.trim() : currentGroupName,
         'memberIds': selected.toList(),
         'memberNames': memberNames,
-        'memberRoles': {for (final id in selected) id: id == widget.myUid ? 'owner' : moderators.contains(id) ? 'moderator' : 'member'},
+        'memberRoles': updatedRoles,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      if (mounted) setState(() => currentGroupName = nameController.text.trim());
+      if (isOwner && mounted) setState(() => currentGroupName = nameController.text.trim());
       nameController.dispose();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحديث المجموعة.')));
     } catch (_) {
