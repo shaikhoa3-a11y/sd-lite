@@ -182,6 +182,23 @@ test('a pending friend request cannot be accepted after either party blocks the 
   }));
 });
 
+test('accepted friend requests create only correctly keyed friendship records', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'friendRequests/userA_userC'), {
+      fromUid: 'userA', toUid: 'userC', status: 'accepted',
+    });
+  });
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'friendships/userA_userC'), {
+    members: ['userA', 'userC'], requestId: 'userA_userC', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'friendships/wrongId'), {
+    members: ['userA', 'userC'], requestId: 'userA_userC', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(dbFor('userA'), 'friendships/userA_userC_extra'), {
+    members: ['userA', 'userC'], requestId: 'userA_userC', createdAt: serverTimestamp(), ownerId: 'userB',
+  }));
+});
+
 test('a friendship cannot be created for a pair that has blocked each other', async () => {
   await assertFails(setDoc(doc(dbFor('userA'), 'friendships/blockedPair'), {
     members: ['userA', 'userB'],
