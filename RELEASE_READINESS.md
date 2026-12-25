@@ -9,7 +9,7 @@ Last reviewed: 2026-12-25
 - Firestore rules prevent users from changing their own moderation fields, prevent admins from suspending any account that has an admin membership, and deny suspended accounts access to application collections while retaining read access to their own status document.
 - The app checks suspension at session restoration and login, and listens for live suspension changes during an active session.
 - Group moderators can manage regular group membership; only the group owner can rename the group or grant/revoke moderator roles. Moderators cannot remove the owner or other moderators through the UI.
-- These Firestore rules are committed to this branch but are **not published automatically**. Use `FIRESTORE_SECURITY_TEST_PLAN.md` to run the multi-role authorization checks before publication in Firebase Console.
+- These Firestore rules are committed to this branch but are **not published automatically**. Emulator CI run #5 passed; later expanded regression runs are validating blocked-pair and profile-field enforcement. This does not replace the full multi-role/query matrix or production verification.
 - Android CI build **#94 passed** on 2026-12-25 (Flutter tests, static analysis, debug APK build, and artifact upload). This confirms compilation and the current basic Dart tests only; it does not execute Firestore Rules tests or validate Firebase Console deployment.
 - User management currently loads up to 300 account documents in one view; it is not a full paginated user directory.
 
@@ -65,7 +65,7 @@ This checklist distinguishes code already present from launch blockers that requ
 ### Newly added profile fields
 - Avatar and cover currently accept direct public HTTPS image URLs. Device-gallery upload is not implemented because Firebase Storage is unavailable on Spark and no external media provider is configured.
 - Hobby selection is now a predefined multi-select list. Friend/follower/following counts are live Firestore query counts.
-- Privacy preferences are saved. Unsupported profile-friends, friends-only post, and friends-of-friends request choices are disabled in the current UI rather than presented as working controls. These features remain deferred until authorization, queries, and multi-account tests are complete.
+- Privacy preferences are saved. Profile visibility is deliberately restricted to public in both the current UI and Firestore rules; friends-only profiles, friends-only posts, and friends-of-friends requests remain disabled until their authorization and query enforcement are implemented. The rules reject unsupported private profile values.
 - Group creation stores owner/member roles. The owner can assign or revoke moderator roles and rename the group. Moderators can manage regular group membership and remove group messages; they cannot change roles or rename the group. Message editing remains sender-only. Join approvals and broader moderation controls remain unimplemented.
 - Post composer now includes a picker for up to 10 public profiles that allow tagging, stores mention IDs/names on the post, and sends Firestore in-app mention notifications. This is a first implementation; test with multiple accounts and verify the target profile's `allowTagging` setting. Mention names are displayed as labels, not yet navigable profile links.
 ### Media and notifications
@@ -105,3 +105,11 @@ This checklist distinguishes code already present from launch blockers that requ
 - The run does not prove that Firestore rules compile/deploy, that Firebase queries satisfy rules, or that multi-account authorization behaves correctly. Those checks remain release gates.
 - No newer workflow run was present when this checklist was refreshed.
 - The first `admins/{uid}` owner document remains a manual Firebase Console bootstrap. Do not install a matching app build before the exact rules and app version have been reviewed together.
+
+
+## Consolidated follow-up security work (2026-12-25)
+- Extended Firestore authorization to prevent accepting a pending friend request after either participant has blocked the other.
+- Extended friendship creation rules to reject a friendship for a blocked pair, including stale accepted-request records.
+- Restricted public profile documents to the explicitly supported public visibility mode; private contact fields such as email and phone are rejected by the public-profile allowlist.
+- Added emulator regression tests for these cases. Run #5 passed before these additions; follow-up Firestore Rules CI runs #6–#8 were started by the commits and must be checked for final conclusions before treating this follow-up as validated.
+- No production Firestore rules deployment was performed. The first owner bootstrap, manual rules publication, end-to-end multi-account checks, account deletion, media upload, background push, production signing, and store submission remain external or unfinished release gates.
