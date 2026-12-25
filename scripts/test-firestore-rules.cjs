@@ -5,6 +5,7 @@ const {
   Timestamp,
   collection,
   doc,
+  getDoc,
   serverTimestamp,
   setDoc,
   writeBatch,
