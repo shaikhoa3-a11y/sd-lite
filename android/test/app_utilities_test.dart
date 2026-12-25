@@ -32,6 +32,25 @@ void main() {
       expect(relativeTime(fiveMinutesAgo), 'منذ 5 دقيقة');
     });
 
+
+    test('timestamps within a day are formatted in hours', () {
+      final twoHoursAgo =
+          Timestamp.fromDate(DateTime.now().subtract(const Duration(hours: 2)));
+      expect(relativeTime(twoHoursAgo), 'منذ 2 ساعة');
+    });
+
+    test('timestamps within a week are formatted in days', () {
+      final threeDaysAgo =
+          Timestamp.fromDate(DateTime.now().subtract(const Duration(days: 3)));
+      expect(relativeTime(threeDaysAgo), 'منذ 3 يوم');
+    });
+
+    test('older timestamps are formatted as a calendar date', () {
+      final oldDate = DateTime.now().subtract(const Duration(days: 8));
+      final expected = '${oldDate.day}/${oldDate.month}/${oldDate.year}';
+      expect(relativeTime(Timestamp.fromDate(oldDate)), expected);
+    });
+
     test('post reaction identifiers are unique', () {
       final ids = postReactions.map((reaction) => reaction['id']).toList();
       expect(ids.toSet().length, ids.length);
