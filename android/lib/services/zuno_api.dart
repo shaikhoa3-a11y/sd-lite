@@ -22,7 +22,7 @@ class ZunoApi {
 
     final response = await http
         .post(
-          _uri('/api/auth/session'),
+          _uri('/zuno-session'),
           headers: {
             'Authorization': 'Bearer $token',
             'Content-Type': 'application/json',
