@@ -237,10 +237,10 @@ class _LoginPageState extends State<LoginPage> {
         if (AppConfig.hasApiBaseUrl) {
           try {
             await ZunoApi.syncFirebaseSession();
-          } catch (_) {
-            if (mounted) setState(() => message =
-                'تعذر الاتصال بخادم ZUNO. تحقق من اتصال الإنترنت وحاول لاحقاً.');
-            return;
+          } catch (error) {
+            // Firebase/Firestore remain the active app data path. A temporary
+            // API outage must not prevent an otherwise valid Firebase sign-in.
+            debugPrint('ZUNO backend session sync deferred: $error');
           }
         }
         if (mounted) {
