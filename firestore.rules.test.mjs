@@ -240,8 +240,8 @@ test('message recipients can append only their own read and delivery receipt', a
     deliveredTo: ['userA', 'userB', 'userC'],
   }));
   await assertFails(updateDoc(doc(dbFor('userA'), 'conversations/directOpen/messages/messageA'), {
-    readBy: ['userA', 'userC'],
-    deliveredTo: ['userA', 'userC'],
+    readBy: ['userA', 'userB', 'userC'],
+    deliveredTo: ['userA', 'userB', 'userC'],
   }));
 });
 
