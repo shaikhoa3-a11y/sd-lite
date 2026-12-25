@@ -8,6 +8,16 @@ void main() {
     test('backend endpoint never ships the placeholder host', () {
       expect(AppConfig.apiBaseUrl, isNot(contains('YOUR_API_HOST')));
     });
+
+    test('backend endpoint uses HTTPS', () {
+      expect(Uri.parse(AppConfig.apiBaseUrl).scheme, 'https');
+      expect(AppConfig.hasApiBaseUrl, isTrue);
+    });
+
+    test('mobile client uses a publishable Supabase key, not an empty value', () {
+      expect(AppConfig.supabasePublishableKey, startsWith('sb_publishable_'));
+      expect(AppConfig.supabasePublishableKey.trim(), isNotEmpty);
+    });
     test('rejected friend requests can be sent again', () {
       expect(canRetryFriendRequest('rejected'), isTrue);
     });
