@@ -1048,58 +1048,44 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   Widget _postAction(IconData icon, String label, Color color, VoidCallback action) => TextButton.icon(onPressed: action, icon: Icon(icon, size: 19, color: color), label: Text(label, style: TextStyle(color: color, fontSize: 12)));
   Widget placeholder(IconData icon, String title, String body) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 58, color: navy), const SizedBox(height: 16), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.5))])));
+  static const _hobbyChoices = <String>['التصوير','القراءة','الكتابة','السفر','الرياضة','كرة القدم','الموسيقى','الرسم','التصميم','الطبخ','الألعاب','التقنية','البرمجة','صناعة المحتوى','التطوع','الطبيعة','الأفلام','الشعر','الأعمال','التاريخ'];
   Future<void> _editProfile(Map<String, dynamic> data) async {
     final fields = <String, TextEditingController>{
       'displayName': TextEditingController(text: (data['displayName'] ?? widget.user).toString()),
       'nickname': TextEditingController(text: (data['nickname'] ?? '').toString()),
       'bio': TextEditingController(text: (data['bio'] ?? '').toString()),
+      'avatarUrl': TextEditingController(text: (data['avatarUrl'] ?? '').toString()),
+      'coverUrl': TextEditingController(text: (data['coverUrl'] ?? '').toString()),
       'birthday': TextEditingController(text: (data['birthday'] ?? '').toString()),
       'alternateEmail': TextEditingController(text: (data['alternateEmail'] ?? '').toString()),
       'phone': TextEditingController(text: (data['phone'] ?? '').toString()),
-      'hobbies': TextEditingController(text: (data['hobbies'] ?? '').toString()),
     };
-    final labels = {'displayName':'الاسم','nickname':'الكنية','bio':'السيرة الذاتية','birthday':'تاريخ الميلاد','alternateEmail':'بريد إلكتروني إضافي','phone':'رقم الهاتف','hobbies':'الهوايات'};
-    final save = await showDialog<bool>(context: context, builder: (ctx) => Directionality(
-      textDirection: TextDirection.rtl,
-      child: AlertDialog(
+    final selectedHobbies = <String>{...((data['hobbies'] is List) ? List<String>.from(data['hobbies']) : (data['hobbies'] ?? '').toString().split(',').map((e) => e.trim()).where((e) => e.isNotEmpty))};
+    final labels = {'displayName':'الاسم','nickname':'الكنية','bio':'السيرة الذاتية','avatarUrl':'رابط صورة الملف الشخصي','coverUrl':'رابط صورة الغلاف','birthday':'تاريخ الميلاد','alternateEmail':'بريد إلكتروني إضافي','phone':'رقم الهاتف'};
+    final save = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
         title: const Text('تعديل الملف الشخصي'),
-        content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [for (final entry in fields.entries) Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: TextField(
-              controller: entry.value,
-              maxLines: entry.key == 'bio' || entry.key == 'hobbies' ? 3 : 1,
-              keyboardType: entry.key == 'alternateEmail' ? TextInputType.emailAddress : entry.key == 'phone' ? TextInputType.phone : TextInputType.text,
-              decoration: InputDecoration(labelText: labels[entry.key], border: const OutlineInputBorder()),
-            ),
-          )],
-        ))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
-        ],
-      ),
+        content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final entry in fields.entries) Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: entry.value,
+            maxLines: entry.key == 'bio' ? 3 : 1,
+            keyboardType: entry.key == 'alternateEmail' ? TextInputType.emailAddress : entry.key == 'phone' ? TextInputType.phone : entry.key.endsWith('Url') ? TextInputType.url : TextInputType.text,
+            decoration: InputDecoration(labelText: labels[entry.key], border: const OutlineInputBorder()))),
+          const Align(alignment: Alignment.centerRight, child: Text('اختر هواياتك', style: TextStyle(fontWeight: FontWeight.bold))),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 2, children: [for (final hobby in _hobbyChoices) FilterChip(label: Text(hobby), selected: selectedHobbies.contains(hobby), onSelected: (v) => refresh(() { if (v) { selectedHobbies.add(hobby); } else { selectedHobbies.remove(hobby); } }))]),
+        ]))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ'))],
+      )),
     ));
     if (save == true) {
       try {
-        final updates = <String, dynamic>{for (final e in fields.entries) e.key: e.value.text.trim(), 'updatedAt': FieldValue.serverTimestamp()};
+        final updates = <String, dynamic>{for (final e in fields.entries) e.key: e.value.text.trim(), 'hobbies': selectedHobbies.toList(), 'updatedAt': FieldValue.serverTimestamp()};
         await FirebaseFirestore.instance.collection('users').doc(widget.uid).set(updates, SetOptions(merge: true));
-        final publicUpdates = <String, dynamic>{
-          for (final key in ['displayName', 'nickname', 'bio', 'hobbies'])
-            key: fields[key]!.text.trim(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        };
-        await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid)
-            .set(publicUpdates, SetOptions(merge: true));
+        await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).set({for (final key in ['displayName','nickname','bio','hobbies','avatarUrl','coverUrl']) key: updates[key], 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
         final newName = fields['displayName']!.text.trim();
-        if (newName.length >= 2 && newName != widget.user) {
-          await FirebaseAuth.instance.currentUser?.updateDisplayName(newName);
-          if (mounted) info('تم الحفظ', 'تم تحديث بيانات الملف الشخصي. سجّل الخروج والدخول لتحديث الاسم في جميع أجزاء التطبيق.');
-        } else if (mounted) info('تم الحفظ', 'تم حفظ بيانات الملف الشخصي.');
-      } catch (_) {
-        if (mounted) info('تعذر الحفظ', 'تحقق من اتصال الإنترنت ثم حاول مجدداً.');
-      }
+        if (newName.length >= 2 && newName != widget.user) await FirebaseAuth.instance.currentUser?.updateDisplayName(newName);
+        if (mounted) info('تم الحفظ', 'تم تحديث ملفك وهواياتك. الصور هنا تُعرض عبر رابط عام مباشر؛ رفع الصور من الجهاز يحتاج مزود وسائط خارجي.');
+      } catch (_) { if (mounted) info('تعذر الحفظ', 'تحقق من اتصال الإنترنت وقواعد Firestore.'); }
     }
     for (final c in fields.values) { c.dispose(); }
   }
@@ -1110,88 +1096,65 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       final data = snapshot.data?.data() ?? <String, dynamic>{};
       final show = data['showOnlineStatus'] != false;
       final displayName = (data['displayName'] ?? widget.user).toString();
-      return ListView(padding: const EdgeInsets.all(20), children: [
-        const SizedBox(height: 20),
-        CircleAvatar(radius: 46, backgroundColor: navy, child: Text(displayName.isNotEmpty ? displayName.characters.first : 'ش', style: const TextStyle(fontSize: 38, color: Colors.white, fontWeight: FontWeight.bold))),
-        const SizedBox(height: 14),
-        Text(displayName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        if ((data['nickname'] ?? '').toString().isNotEmpty) Text((data['nickname']).toString(), textAlign: TextAlign.center),
-        if ((data['bio'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(data['bio'].toString(), textAlign: TextAlign.center)),
-        const Text('عضو في ZUNO', textAlign: TextAlign.center),
-        const SizedBox(height: 24),
-        Card(color: Colors.white, child: Column(children: [
-          ListTile(leading: const Icon(Icons.edit), title: const Text('تعديل الملف الشخصي'), subtitle: const Text('الاسم والكنية والسيرة والميلاد والبريد والهاتف والهوايات'), onTap: () => _editProfile(data)),
-          const Divider(height: 1),
-          SwitchListTile(
-            secondary: const Icon(Icons.visibility_outlined),
-            title: const Text('إظهار حالة الظهور'),
-            subtitle: Text(show ? 'يمكن للآخرين معرفة أنك متصل وآخر ظهور لك' : 'لن تظهر حالة اتصالك أو آخر ظهورك للآخرين'),
-            value: show, onChanged: _updatePresence,
-          ),
-          const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.people_outline), title: const Text('المتابعون والمتابَعون'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: widget.uid)))),
-          const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.block_outlined), title: const Text('المستخدمون المحظورون'), subtitle: const Text('عرض قائمة الحظر وإلغاء الحظر'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BlockedUsersPage(uid: widget.uid)))),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('حول تطبيق ZUNO'),
-            subtitle: const Text('المعلومات وحقوق التطوير والخصوصية'),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutZunoPage())),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.badge_outlined), title: const Text('معرّف حسابك'),
-            subtitle: Text(widget.uid, maxLines: 1, overflow: TextOverflow.ellipsis),
-            onTap: () async {
-              await Clipboard.setData(ClipboardData(text: widget.uid));
-              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ معرّف الحساب.')));
-            },
-          ),
-          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),
-            builder: (context, adminSnap) => adminSnap.data?.exists == true
-                ? ListTile(leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('لوحة إدارة ZUNO'), subtitle: const Text('مراجعة البلاغات وإدارة المحتوى'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminDashboardPage(uid: widget.uid))))
-                : const SizedBox.shrink(),
-          ),
-          const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () async {
-            await _markOffline();
-            await FirebaseAuth.instance.signOut();
-            if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false);
-          }),
+      final avatar = (data['avatarUrl'] ?? '').toString();
+      final cover = (data['coverUrl'] ?? '').toString();
+      final hobbies = data['hobbies'] is List ? List<String>.from(data['hobbies']) : (data['hobbies'] ?? '').toString().split(',').where((e) => e.trim().isNotEmpty).toList();
+      return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+          Container(height: 190, width: double.infinity, color: const Color(0xFFDCE5E1), child: cover.startsWith('https://') ? Image.network(cover, fit: BoxFit.cover, errorBuilder: (_,__,___)=>const Center(child: Icon(Icons.image_outlined,size:48))) : const Center(child: Icon(Icons.photo_camera_back_outlined,size:48,color: navy))),
+          Positioned(bottom: -48, child: CircleAvatar(radius: 53, backgroundColor: Colors.white, child: CircleAvatar(radius: 48, backgroundColor: navy, backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null, child: avatar.startsWith('https://') ? null : Text(displayName.isNotEmpty ? displayName.characters.first : 'ش', style: const TextStyle(fontSize: 38,color: Colors.white,fontWeight: FontWeight.bold))))),
+        ]),
+        const SizedBox(height: 58),
+        Text(displayName,textAlign:TextAlign.center,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+        if ((data['nickname'] ?? '').toString().isNotEmpty) Text((data['nickname']).toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.black54)),
+        if ((data['bio'] ?? '').toString().isNotEmpty) Padding(padding:const EdgeInsets.fromLTRB(22,8,22,0),child:Text(data['bio'].toString(),textAlign:TextAlign.center)),
+        if (hobbies.isNotEmpty) Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Wrap(alignment:WrapAlignment.center,spacing:6,runSpacing:4,children:[for(final h in hobbies) Chip(label:Text(h),visualDensity:VisualDensity.compact)])),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+          _profileCount('الأصدقاء',FirebaseFirestore.instance.collection('friendships').where('members',arrayContains:widget.uid)),
+          _profileCount('المتابعون',FirebaseFirestore.instance.collection('follows').where('followingId',isEqualTo:widget.uid)),
+          _profileCount('يتابع',FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:widget.uid)),
         ])),
-        const SizedBox(height: 16),
-        const Text('منشوراتي الخاصة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance.collection('posts').where('authorId', isEqualTo: widget.uid).snapshots(),
-          builder: (context, privateSnap) {
-            final own = privateSnap.data?.docs.where((d) => d.data()['audience'] == 'onlyMe').toList() ?? [];
-            if (own.isEmpty) return const Padding(padding: EdgeInsets.all(12), child: Text('لا توجد منشورات خاصة.'));
-            return Column(children: [
-              for (final post in own)
-                Card(color: Colors.white, child: ListTile(
-                  leading: const Icon(Icons.lock_outline),
-                  title: Text((post.data()['body'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis),
-                  subtitle: const Text('أنا فقط'),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (v) => v == 'edit' ? _editPost(post.id, post.data()) : _deletePost(post.id),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('تعديل')),
-                      PopupMenuItem(value: 'delete', child: Text('حذف')),
-                    ],
-                  ),
-                )),
-            ]);
-          },
-        ),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
+        Card(color:Colors.white,margin:const EdgeInsets.all(14),child:Column(children:[
+          ListTile(leading:const Icon(Icons.lock_outline),title:const Text('الإعدادات والخصوصية'),subtitle:const Text('التحكم في خصوصية الملف والمنشورات والإشارات'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PrivacySettingsPage(uid:widget.uid,initial:data)))),
+          const Divider(height:1),
+          SwitchListTile(secondary:const Icon(Icons.visibility_outlined),title:const Text('إظهار حالة الظهور'),subtitle:Text(show?'يمكن للآخرين معرفة أنك متصل وآخر ظهورك':'حالة ظهورك مخفية'),value:show,onChanged:_updatePresence),
+          ListTile(leading:const Icon(Icons.people_outline),title:const Text('المتابعون والمتابَعون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
+          ListTile(leading:const Icon(Icons.block_outlined),title:const Text('المستخدمون المحظورون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BlockedUsersPage(uid:widget.uid)))),
+          ListTile(leading:const Icon(Icons.info_outline),title:const Text('حول تطبيق ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AboutZunoPage()))),
+          ListTile(leading:const Icon(Icons.badge_outlined),title:const Text('معرّف حسابك'),subtitle:Text(widget.uid,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()async{await Clipboard.setData(ClipboardData(text:widget.uid));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ معرّف الحساب.')));}),
+          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),builder:(context,a)=>a.data?.exists==true?ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('لوحة إدارة ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminDashboardPage(uid:widget.uid)))):const SizedBox.shrink()),
+          ListTile(leading:const Icon(Icons.logout),title:const Text('تسجيل الخروج'),onTap:()async{await _markOffline();await FirebaseAuth.instance.signOut();if(context.mounted)Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const LoginPage()),(r)=>false);}),
+        ])),
       ]);
     },
   );
+
+  Widget _profileCount(String label, Query<Map<String,dynamic>> query) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:query.snapshots(),builder:(context,s)=>Column(children:[Text('${s.data?.docs.length ?? 0}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:Colors.black54,fontSize:12))]));
+}\n\nclass PrivacySettingsPage extends StatefulWidget {
+  const PrivacySettingsPage({super.key,required this.uid,required this.initial});
+  final String uid; final Map<String,dynamic> initial;
+  @override State<PrivacySettingsPage> createState()=>_PrivacySettingsPageState();
 }
-
-
-
+class _PrivacySettingsPageState extends State<PrivacySettingsPage>{
+  late String profileVisibility,defaultAudience,friendRequests; bool allowTags=true;
+  @override void initState(){super.initState();profileVisibility=(widget.initial['profileVisibility']??'public').toString();defaultAudience=(widget.initial['defaultPostAudience']??'public').toString();friendRequests=(widget.initial['friendRequestPrivacy']??'everyone').toString();allowTags=widget.initial['allowTagging']!=false;}
+  Future<void> save()async{final data={'profileVisibility':profileVisibility,'defaultPostAudience':defaultAudience,'friendRequestPrivacy':friendRequests,'allowTagging':allowTags,'updatedAt':FieldValue.serverTimestamp()};try{await FirebaseFirestore.instance.collection('users').doc(widget.uid).set(data,SetOptions(merge:true));await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).set({'profileVisibility':profileVisibility,'allowTagging':allowTags,'updatedAt':FieldValue.serverTimestamp()},SetOptions(merge:true));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ إعدادات الخصوصية.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر حفظ الإعدادات.')));}}
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('الإعدادات والخصوصية')),body:ListView(padding:const EdgeInsets.all(16),children:[
+    const Text('خصوصية الملف الشخصي',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
+    RadioListTile<String>(value:'public',groupValue:profileVisibility,title:const Text('عام'),subtitle:const Text('يمكن للمستخدمين المسجلين مشاهدة ملفك العام'),onChanged:(v)=>setState(()=>profileVisibility=v!)),
+    RadioListTile<String>(value:'friends',groupValue:profileVisibility,title:const Text('الأصدقاء فقط'),onChanged:(v)=>setState(()=>profileVisibility=v!)),
+    const Divider(),const Text('الجمهور الافتراضي للمنشورات',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
+    RadioListTile<String>(value:'public',groupValue:defaultAudience,title:const Text('عام'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
+    RadioListTile<String>(value:'friends',groupValue:defaultAudience,title:const Text('الأصدقاء'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
+    RadioListTile<String>(value:'onlyMe',groupValue:defaultAudience,title:const Text('أنا فقط'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
+    const Divider(),const Text('طلبات الصداقة',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
+    RadioListTile<String>(value:'everyone',groupValue:friendRequests,title:const Text('الجميع'),onChanged:(v)=>setState(()=>friendRequests=v!)),
+    RadioListTile<String>(value:'friendsOfFriends',groupValue:friendRequests,title:const Text('أصدقاء الأصدقاء'),onChanged:(v)=>setState(()=>friendRequests=v!)),
+    SwitchListTile(value:allowTags,title:const Text('السماح بالإشارة إليّ'),onChanged:(v)=>setState(()=>allowTags=v)),
+    const SizedBox(height:12),FilledButton(onPressed:save,child:const Text('حفظ الإعدادات')),
+  ])));
+}
 
 class AboutZunoPage extends StatelessWidget {
   const AboutZunoPage({super.key});
