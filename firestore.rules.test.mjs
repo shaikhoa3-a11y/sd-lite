@@ -239,7 +239,10 @@ test('message recipients can append only their own read and delivery receipt', a
   }));
 });
 
-test('block, report and notification writes reject forged or extra fields', async () => {\n  await assertSucceeds(setDoc(doc(dbFor('userA'), 'blocks/userA_userC'), {\n    blockerId: 'userA', blockedId: 'userC', createdAt: serverTimestamp(),\n  }));
+test('block, report and notification writes reject forged or extra fields', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('userA'), 'blocks/userA_userC'), {
+    blockerId: 'userA', blockedId: 'userC', createdAt: serverTimestamp(),
+  }));
   await assertFails(setDoc(doc(dbFor('userA'), 'blocks/userA_userB'), {
     blockerId: 'userB', blockedId: 'userA', createdAt: Timestamp.now(),
   }));
