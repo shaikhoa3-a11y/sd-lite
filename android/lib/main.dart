@@ -2600,9 +2600,21 @@ class _SearchPageState extends State<SearchPage> {
                     const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 6), child: Text('الأشخاص', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
                     for (final person in people)
                       ListTile(
-                        leading: const CircleAvatar(child: Icon(Icons.person)),
+                        leading: CircleAvatar(
+                          backgroundImage: (person.data()['avatarUrl'] ?? '').toString().startsWith('https://')
+                              ? NetworkImage((person.data()['avatarUrl']).toString()) : null,
+                          child: (person.data()['avatarUrl'] ?? '').toString().startsWith('https://')
+                              ? null : const Icon(Icons.person),
+                        ),
                         title: Text((person.data()['displayName'] ?? 'مستخدم ZUNO').toString()),
                         subtitle: Text(person.data()['showOnlineStatus'] == false ? 'حالة الظهور مخفية' : person.data()['isOnline'] == true ? 'متصل الآن' : 'عضو في ZUNO'),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(
+                          builder: (_) => PublicProfilePage(
+                            profileUid: person.id,
+                            viewerUid: widget.uid,
+                            viewerName: widget.userName,
+                          ),
+                        )),
                         trailing: PopupMenuButton<String>(
                           tooltip: 'خيارات المستخدم',
                           onSelected: (action) async {
@@ -2690,6 +2702,215 @@ class _SearchPageState extends State<SearchPage> {
 }
 
 
+
+class PublicProfilePage extends StatelessWidget {
+  const PublicProfilePage({
+    super.key,
+    required this.profileUid,
+    required this.viewerUid,
+    required this.viewerName,
+  });
+  final String profileUid;
+  final String viewerUid;
+  final String viewerName;
+
+  Future<void> _toggleFollow(BuildContext context, bool following, String targetName) async {
+    final ref = FirebaseFirestore.instance.collection('follows').doc('${viewerUid}_${profileUid}');
+    try {
+      if (following) {
+        await ref.delete();
+      } else {
+        await ref.set({
+          'followerId': viewerUid,
+          'followingId': profileUid,
+          'createdAt': Timestamp.now(),
+        });
+        unawaited(_createInAppNotification(
+          actorId: viewerUid,
+          actorName: viewerName,
+          recipientId: profileUid,
+          type: 'follow',
+          body: 'بدأ بمتابعتك.',
+        ));
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(following ? 'ألغيت المتابعة.' : 'أصبحت تتابع $targetName.'),
+        ));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذرت المتابعة: $error')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('الملف الشخصي')),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('publicProfiles').doc(profileUid).snapshots(),
+        builder: (context, profile) {
+          if (profile.hasError) return const Center(child: Text('تعذر تحميل الملف الشخصي.'));
+          if (!profile.hasData) return const Center(child: CircularProgressIndicator());
+          if (!profile.data!.exists) return const Center(child: Text('هذا الملف الشخصي غير متاح.'));
+          final data = profile.data!.data() ?? <String, dynamic>{};
+          final name = (data['displayName'] ?? 'مستخدم ZUNO').toString();
+          final avatar = (data['avatarUrl'] ?? '').toString();
+          final cover = (data['coverUrl'] ?? '').toString();
+          final hobbies = data['hobbies'] is List
+              ? List<String>.from(data['hobbies'])
+              : (data['hobbies'] ?? '').toString().split(',').where((v) => v.trim().isNotEmpty).toList();
+          return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('follows').doc('${viewerUid}_${profileUid}').snapshots(),
+            builder: (context, follow) {
+              final following = follow.data?.exists == true;
+              return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+                SizedBox(
+                  height: 210,
+                  child: Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+                    Positioned.fill(
+                      child: cover.startsWith('https://')
+                          ? Image.network(cover, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(color: const Color(0xFFDCE5E1)))
+                          : Container(color: const Color(0xFFDCE5E1),
+                              child: const Icon(Icons.photo_camera_back_outlined, size: 48, color: navy)),
+                    ),
+                    Positioned(bottom: -45, child: CircleAvatar(
+                      radius: 52, backgroundColor: Colors.white,
+                      child: CircleAvatar(
+                        radius: 47, backgroundColor: navy,
+                        backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null,
+                        child: avatar.startsWith('https://') ? null : Text(
+                          name.isEmpty ? 'ش' : name.characters.first,
+                          style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    )),
+                  ]),
+                ),
+                const SizedBox(height: 56),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(name, textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                ),
+                if ((data['nickname'] ?? '').toString().isNotEmpty)
+                  Text((data['nickname']).toString(), textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.black54)),
+                if ((data['bio'] ?? '').toString().isNotEmpty)
+                  Padding(padding: const EdgeInsets.all(14),
+                    child: Text(data['bio'].toString(), textAlign: TextAlign.center)),
+                if (hobbies.isNotEmpty)
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Wrap(alignment: WrapAlignment.center, spacing: 6,
+                      children: [for (final hobby in hobbies) Chip(label: Text(hobby))])),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    Expanded(child: FilledButton.icon(
+                      onPressed: follow.connectionState == ConnectionState.waiting
+                          ? null : () => _toggleFollow(context, following, name),
+                      icon: Icon(following ? Icons.person_remove_alt_1 : Icons.person_add_alt_1),
+                      label: Text(following ? 'إلغاء المتابعة' : 'متابعة'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
+                        myUid: viewerUid, myName: viewerName, otherUid: profileUid, otherName: name,
+                      ))),
+                      icon: const Icon(Icons.chat_bubble_outline),
+                      label: const Text('مراسلة'),
+                    )),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: FirebaseFirestore.instance.collection('follows')
+                        .where('followingId', isEqualTo: profileUid).snapshots(),
+                    builder: (context, followers) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance.collection('follows')
+                          .where('followerId', isEqualTo: profileUid).snapshots(),
+                      builder: (context, followingCount) => Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _profileMetric('المتابعون', followers.data?.docs.length ?? 0),
+                          _profileMetric('يتابع', followingCount.data?.docs.length ?? 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const Divider(height: 18),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Text('المنشورات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                ),
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance.collection('posts')
+                      .where('authorId', isEqualTo: profileUid)
+                      .where('audience', isEqualTo: 'public').snapshots(),
+                  builder: (context, posts) {
+                    if (posts.hasError) return const Padding(
+                      padding: EdgeInsets.all(18), child: Text('تعذر تحميل منشورات هذا المستخدم.'),
+                    );
+                    if (!posts.hasData) return const Center(child: CircularProgressIndicator());
+                    final docs = [...posts.data!.docs]..sort((a, b) {
+                      final av = a.data()['createdAt'];
+                      final bv = b.data()['createdAt'];
+                      final at = av is Timestamp ? av.millisecondsSinceEpoch : 0;
+                      final bt = bv is Timestamp ? bv.millisecondsSinceEpoch : 0;
+                      return bt.compareTo(at);
+                    });
+                    if (docs.isEmpty) return const Padding(
+                      padding: EdgeInsets.all(20), child: Text('لا توجد منشورات عامة بعد.', textAlign: TextAlign.center),
+                    );
+                    return Column(children: [
+                      for (final post in docs)
+                        Card(
+                          color: Colors.white,
+                          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              Row(children: [
+                                CircleAvatar(
+                                  backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null,
+                                  child: avatar.startsWith('https://') ? null : const Icon(Icons.person),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(name, style: const TextStyle(fontWeight: FontWeight.bold))),
+                                Text(relativeTime(post.data()['createdAt']),
+                                  style: const TextStyle(color: Colors.black54, fontSize: 11)),
+                              ]),
+                              const SizedBox(height: 10),
+                              Text((post.data()['body'] ?? '').toString(),
+                                style: const TextStyle(fontSize: 15, height: 1.5)),
+                            ]),
+                          ),
+                        ),
+                    ]);
+                  },
+                ),
+              ]);
+            },
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _profileMetric(String label, int count) => Column(children: [
+    Text('$count', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+    Text(label, style: const TextStyle(color: Colors.black54)),
+  ]);
+}
 
 Future<void> _showMessageActions(
   BuildContext context,
