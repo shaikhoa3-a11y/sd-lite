@@ -1,10 +1,8 @@
 class AppConfig {
-  // Supply the deployed HTTPS API URL at build time:
-  // flutter build apk --dart-define=ZUNO_API_BASE_URL=https://api.example.com
-  // Keep empty until the backend is deployed; never ship a fake host.
+  // Supabase Edge Function endpoint; authentication is still verified by Firebase.
   static const apiBaseUrl = String.fromEnvironment(
     'ZUNO_API_BASE_URL',
-    defaultValue: '',
+    defaultValue: 'https://txximsjxldrnepsfomur.supabase.co/functions/v1',
   );
 
   static bool get hasApiBaseUrl => apiBaseUrl.startsWith('https://');
