@@ -5,14 +5,16 @@ import {
 } from '../services/email-verification.js';
 
 export function emailVerificationRoutes(
-  pool: Pool, authenticate: RequestHandler, requireOwner: RequestHandler
+  pool: Pool,
+  authenticate: RequestHandler,
+  authenticateVerification: RequestHandler,
+  requireOwner: RequestHandler
 ) {
   const router = Router();
 
-  // Authenticated pending account: the server obtains user identity from the session.
-  router.post('/auth/email-verification/request', authenticate, async (req: Request, res: Response) => {
+  router.post('/auth/email-verification/request', authenticateVerification, async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : '';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
       return res.status(400).json({ message: 'أدخل بريداً إلكترونياً صحيحاً.' });
     }
     try {
@@ -21,7 +23,6 @@ export function emailVerificationRoutes(
          WHERE id=$1 AND lower(email)=lower($2)`,
         [req.auth!.userId, email]
       );
-      // Generic response avoids revealing whether an address belongs to another account.
       if (!user.rowCount || user.rows[0].email_verified_at) {
         return res.json({ message: 'إذا كان الحساب بحاجة إلى التحقق، فسيتم إرسال رسالة عند توفر ذلك.' });
       }
@@ -35,10 +36,10 @@ export function emailVerificationRoutes(
     }
   });
 
-  router.post('/auth/email-verification/verify', authenticate, async (req: Request, res: Response) => {
+  router.post('/auth/email-verification/verify', authenticateVerification, async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : '';
     const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
       return res.status(400).json({ message: 'بيانات التحقق غير صحيحة.' });
     }
     try {
@@ -71,6 +72,7 @@ export function emailVerificationRoutes(
       return res.status(400).json({ message: 'هناك إعداد غير مسموح.' });
     }
     const current = (await pool.query('SELECT * FROM email_verification_settings WHERE id=true')).rows[0];
+    if (!current) return res.status(503).json({ message: 'إعدادات التحقق غير مهيأة.' });
     const next = {
       enabled: typeof body.enabled === 'boolean' ? body.enabled : current.enabled,
       ttl: Number.isInteger(body.codeTtlMinutes) ? body.codeTtlMinutes : current.code_ttl_minutes,
