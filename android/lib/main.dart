@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:record/record.dart';
@@ -2114,6 +2115,7 @@ class _ChatPageState extends State<ChatPage> {
   bool _isRecordingVoice = false;
   String? _voiceFilePath;
   DateTime? _recordingStartedAt;
+  Timer? _recordingTimer;
   late final String _conversationId;
   late final DocumentReference<Map<String, dynamic>> _conversationRef;
 
@@ -2200,12 +2202,15 @@ class _ChatPageState extends State<ChatPage> {
       final path = '${Directory.systemTemp.path}/sdlite_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
       await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 24000, sampleRate: 22050), path: path);
       if (mounted) setState(() { _voiceFilePath = path; _recordingStartedAt = DateTime.now(); _isRecordingVoice = true; });
+      _recordingTimer?.cancel();
+      _recordingTimer = Timer(const Duration(seconds: 30), _finishAndSendVoice);
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر بدء التسجيل. تحقق من إذن الميكروفون.')));
     }
   }
 
   Future<void> _cancelVoiceRecording() async {
+    _recordingTimer?.cancel();
     try {
       final path = await _recorder.stop();
       if (path != null) {
@@ -2218,6 +2223,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _finishAndSendVoice() async {
     if (!_isRecordingVoice || _sending) return;
+    _recordingTimer?.cancel();
     setState(() { _isRecordingVoice = false; _sending = true; });
     String? path;
     try {
@@ -2263,6 +2269,7 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    _recordingTimer?.cancel();
     _recorder.dispose();
     _messageController.dispose();
     super.dispose();
