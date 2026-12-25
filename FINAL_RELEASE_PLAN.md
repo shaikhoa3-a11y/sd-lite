@@ -95,3 +95,11 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 - Backend TypeScript compile CI now runs on `zuno-final-batch`; the first branch run passed.
 
 - A manual signed-AAB workflow is prepared and documented in `android/docs/RELEASE_SIGNING.md`. It requires the owner to configure a private upload keystore through four GitHub Actions secrets. The workflow has not yet been run; no signed release artifact exists.
+
+## Latest requested interface batch (2026-12-25)
+- Added a branded first-entry/welcome screen before the login/register screen.
+- Added a tappable profile avatar and display name at the far right of the home app bar; it opens the account profile tab.
+- Added a central Settings screen with account, privacy/security, blocked users, support, app information, and sign-out sections.
+- Added password change using Firebase Authentication re-authentication with the current password; password reset remains available from login.
+- Added an opt-in Professional Mode preference and a creator dashboard with live post, follower, and reaction counts. These are basic in-app metrics, not monetization or ad-reach analytics.
+- These UI changes are committed to `zuno-final-batch`; automated CI and device verification are still required. This does not close the outstanding privacy/rules, account deletion, media/push, localization, legal, signing, or Play Console release gates.
