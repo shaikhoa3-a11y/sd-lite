@@ -32,15 +32,78 @@ const postReactions = <Map<String, String>>[
 ];
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  runApp(const SDLiteApp());
+  runApp(const SDLiteBootstrap());
+}
+
+class SDLiteBootstrap extends StatefulWidget {
+  const SDLiteBootstrap({super.key});
+  @override
+  State<SDLiteBootstrap> createState() => _SDLiteBootstrapState();
+}
+
+class _SDLiteBootstrapState extends State<SDLiteBootstrap> {
+  late Future<FirebaseApp> _initialization;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialization = Firebase.initializeApp();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<FirebaseApp>(
+    future: _initialization,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+            backgroundColor: Colors.white,
+            body: Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.cloud_off, size: 52, color: navy),
+                const SizedBox(height: 12),
+                const Text('تعذر الاتصال بخدمات التطبيق', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                const Text('تحقق من الإنترنت ثم أعد المحاولة.', textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => setState(() => _initialization = Firebase.initializeApp()),
+                  child: const Text('إعادة المحاولة'),
+                ),
+              ]),
+            )),
+          ),
+        );
+      }
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+            backgroundColor: Colors.white,
+            body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(radius: 34, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 34)),
+              SizedBox(height: 14),
+              Text('SD Lite', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
+              SizedBox(height: 4),
+              Text('تواصل يجمعنا', style: TextStyle(color: Colors.black54)),
+              SizedBox(height: 18),
+              CircularProgressIndicator(),
+            ])),
+          ),
+        );
+      }
+      return const SDLiteApp();
+    },
+  );
 }
 
 class SDLiteApp extends StatelessWidget {
   const SDLiteApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'ZUNO', debugShowCheckedModeBanner: false,
+    title: 'SD Lite', debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: pageBg,
       colorScheme: ColorScheme.fromSeed(seedColor: navy),
       appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Colors.black)),
@@ -68,7 +131,6 @@ class _AuthGateState extends State<AuthGate> {
     // Wait for Firebase to restore its persisted Android session before reading it.
     var user = await auth.authStateChanges().first;
     if (user == null) return null;
-    await user.reload();
     user = auth.currentUser;
     if (user == null || !user.emailVerified) {
       await auth.signOut();
@@ -87,7 +149,7 @@ class _AuthGateState extends State<AuthGate> {
           body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             CircleAvatar(radius: 34, backgroundColor: navy, child: Icon(Icons.forum, color: Colors.white, size: 34)),
             SizedBox(height: 14),
-            Text('ZUNO', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
+            Text('SD Lite', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: navy)),
             SizedBox(height: 4),
             Text('Developed by Shaikho | شيخو', style: TextStyle(fontSize: 12, color: Colors.black54)),
             SizedBox(height: 18),
@@ -101,7 +163,7 @@ class _AuthGateState extends State<AuthGate> {
         uid: user.uid,
         user: user.displayName?.isNotEmpty == true
             ? user.displayName!
-            : user.email ?? 'مستخدم ZUNO',
+            : user.email ?? 'مستخدم SD Lite',
       );
     },
   );
@@ -271,10 +333,18 @@ class MainPage extends StatefulWidget {
   State<MainPage> createState() => _MainPageState();
 }
 class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
+  late final List<Widget> _pages;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _pages = [
+      feed(),
+      FriendsPage(uid: widget.uid, userName: widget.user),
+      _messagesPage(),
+      NotificationsPage(uid: widget.uid),
+      profile(),
+    ];
     _ensureUserProfile();
   }
 
@@ -359,7 +429,6 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  final stories = ['قصتك','محمد','سارة','أحمد','مريم','خالد'];
   Future<void> addPost() async {
     final c = TextEditingController();
     String audience = 'public';
@@ -433,7 +502,6 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   void info(String title, String body) => showDialog<void>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))])));
   @override
   Widget build(BuildContext context) {
-    final pages = [feed(), FriendsPage(uid: widget.uid, userName: widget.user), _messagesPage(), NotificationsPage(uid: widget.uid), profile()];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(
         elevation: 0,
@@ -455,7 +523,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           const SizedBox(width: 8),
         ],
       ),
-      body: IndexedStack(index: tab, children: pages),
+      body: IndexedStack(index: tab, children: _pages),
       bottomNavigationBar: NavigationBar(
         height: 66,
         backgroundColor: Colors.white,
@@ -533,7 +601,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       if (users.isEmpty) {
         return const Center(child: Padding(
           padding: EdgeInsets.all(28),
-          child: Text('ستظهر هنا المحادثات عندما ينضم مستخدمون آخرون إلى ZUNO.', textAlign: TextAlign.center),
+          child: Text('ستظهر هنا المحادثات عندما ينضم مستخدمون آخرون إلى SD Lite.', textAlign: TextAlign.center),
         ));
       }
       return ListView(
@@ -564,12 +632,12 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           ),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 18, 16, 8),
-            child: Text('الأشخاص على ZUNO', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+            child: Text('الأشخاص على SD Lite', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           ),
           for (final person in users)
             ListTile(
               leading: const CircleAvatar(child: Icon(Icons.person)),
-              title: Text((person.data()['displayName'] ?? 'مستخدم ZUNO').toString()),
+              title: Text((person.data()['displayName'] ?? 'مستخدم SD Lite').toString()),
               subtitle: Text(person.data()['showOnlineStatus'] == false
                   ? 'حالة الظهور مخفية'
                   : person.data()['isOnline'] == true
@@ -582,7 +650,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                     myUid: widget.uid,
                     myName: widget.user,
                     otherUid: person.id,
-                    otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
+                    otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
                   ),
                 ));
               },
@@ -648,7 +716,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       final docs = snapshot.data?.docs ?? [];
       return SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
         InkWell(onTap: _addStory, child: _story('قصتك', true)),
-        for (final d in docs) InkWell(onTap: () => _viewStory(d), child: _story(d.data()['authorId'] == widget.uid ? 'قصتك' : (d.data()['authorName'] ?? 'قصة').toString(), false)),
+        for (final d in docs.where((d) => d.data()['authorId'] != widget.uid)) InkWell(onTap: () => _viewStory(d), child: _story((d.data()['authorName'] ?? 'قصة').toString(), false, avatarUrl: (d.data()['authorAvatarUrl'] ?? '').toString())),
       ]));
     },
   );
@@ -663,8 +731,12 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     c.dispose();
     if (body == null || body.isEmpty) return;
     try {
+      final profile = await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).get();
       await FirebaseFirestore.instance.collection('stories').add({
-        'authorId': widget.uid, 'authorName': widget.user, 'body': body,
+        'authorId': widget.uid,
+        'authorName': widget.user,
+        'authorAvatarUrl': (profile.data()?['avatarUrl'] ?? '').toString(),
+        'body': body,
         'createdAt': FieldValue.serverTimestamp(),
         'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
       });
@@ -688,9 +760,18 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   }
 
   Widget _quickAction(IconData icon, String label, Color color, VoidCallback action) => InkWell(onTap: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Row(children: [Icon(icon, color: color, size: 21), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])));
-  Widget _story(String name, bool own) => Container(width: 76, margin: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [
+  Widget _story(String name, bool own, {String avatarUrl = ''}) => Container(width: 76, margin: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [
     Stack(children: [
-      Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: own ? Colors.black12 : const Color(0xFF1877F2), width: 2.5)), child: CircleAvatar(radius: 29, backgroundColor: own ? const Color(0xFFE4E6EB) : const Color(0xFFDCE8E2), child: Icon(own ? Icons.add : Icons.person, color: own ? navy : const Color(0xFF536B60), size: 30))),
+      Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: own ? Colors.black12 : const Color(0xFF1877F2), width: 2.5)),
+        child: CircleAvatar(
+          radius: 29,
+          backgroundColor: own ? const Color(0xFFE4E6EB) : const Color(0xFFDCE8E2),
+          backgroundImage: avatarUrl.startsWith('https://') ? NetworkImage(avatarUrl) : null,
+          child: avatarUrl.startsWith('https://') ? null : Icon(own ? Icons.add : Icons.person, color: own ? navy : const Color(0xFF536B60), size: 30),
+        ),
+      ),
       if (own) const Positioned(bottom: 0, right: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF1877F2), child: Icon(Icons.add, size: 14, color: Colors.white))),
     ]),
     const SizedBox(height: 6), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -793,14 +874,14 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
               subtitle: const Text('اختر Messenger أو أي تطبيق مشاركة متاح'),
               onTap: () {
                 Navigator.pop(ctx);
-                Share.share('$author على ZUNO:\\n$body', subject: 'منشور على ZUNO');
+                Share.share('$author على SD Lite:\\n$body', subject: 'منشور على SD Lite');
               },
             ),
             ListTile(
               leading: const Icon(Icons.copy),
               title: const Text('نسخ نص المنشور'),
               onTap: () async {
-                await Clipboard.setData(ClipboardData(text: '$author على ZUNO:\\n$body'));
+                await Clipboard.setData(ClipboardData(text: '$author على SD Lite:\\n$body'));
                 if (ctx.mounted) Navigator.pop(ctx);
                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ نص المنشور')));
               },
@@ -808,7 +889,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             const ListTile(
               leading: Icon(Icons.link),
               title: Text('نسخ رابط المنشور'),
-              subtitle: Text('يتطلب إعداد رابط ZUNO العام وربطه بفتح المنشور داخل التطبيق.'),
+              subtitle: Text('يتطلب إعداد رابط SD Lite العام وربطه بفتح المنشور داخل التطبيق.'),
               enabled: false,
             ),
           ])),
@@ -1092,7 +1173,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   Widget _postCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final p = doc.data();
     final postId = doc.id;
-    final author = (p['authorName'] ?? 'مستخدم ZUNO').toString();
+    final author = (p['authorName'] ?? 'مستخدم SD Lite').toString();
     final body = (p['body'] ?? '').toString();
     final postTime = relativeTime(p['createdAt']);
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -1288,9 +1369,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           SwitchListTile(secondary:const Icon(Icons.visibility_outlined),title:const Text('إظهار حالة الظهور'),subtitle:Text(show?'يمكن للآخرين معرفة أنك متصل وآخر ظهورك':'حالة ظهورك مخفية'),value:show,onChanged:_updatePresence),
           ListTile(leading:const Icon(Icons.people_outline),title:const Text('المتابعون والمتابَعون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
           ListTile(leading:const Icon(Icons.block_outlined),title:const Text('المستخدمون المحظورون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BlockedUsersPage(uid:widget.uid)))),
-          ListTile(leading:const Icon(Icons.info_outline),title:const Text('حول تطبيق ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AboutZunoPage()))),
+          ListTile(leading:const Icon(Icons.info_outline),title:const Text('حول تطبيق SD Lite'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AboutZunoPage()))),
           ListTile(leading:const Icon(Icons.badge_outlined),title:const Text('معرّف حسابك'),subtitle:Text(widget.uid,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()async{await Clipboard.setData(ClipboardData(text:widget.uid));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ معرّف الحساب.')));}),
-          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),builder:(context,a)=>a.data?.exists==true?ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('لوحة إدارة ZUNO'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminDashboardPage(uid:widget.uid)))):const SizedBox.shrink()),
+          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('admins').doc(widget.uid).snapshots(),builder:(context,a)=>a.data?.exists==true?ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('لوحة إدارة SD Lite'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminDashboardPage(uid:widget.uid)))):const SizedBox.shrink()),
           ListTile(leading:const Icon(Icons.logout),title:const Text('تسجيل الخروج'),onTap:()async{await _markOffline();await FirebaseAuth.instance.signOut();if(context.mounted)Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const LoginPage()),(r)=>false);}),
         ])),
       ]);
@@ -1333,7 +1414,7 @@ class AboutZunoPage extends StatelessWidget {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: pageBg,
-      appBar: AppBar(title: const Text('حول ZUNO'), backgroundColor: Colors.white),
+      appBar: AppBar(title: const Text('حول SD Lite'), backgroundColor: Colors.white),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -1344,7 +1425,7 @@ class AboutZunoPage extends StatelessWidget {
             child: Icon(Icons.forum, color: Colors.white, size: 42),
           ),
           const SizedBox(height: 14),
-          const Text('ZUNO', textAlign: TextAlign.center,
+          const Text('SD Lite', textAlign: TextAlign.center,
             style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: navy)),
           const SizedBox(height: 6),
           const Text('تواصل يجمعنا', textAlign: TextAlign.center),
@@ -1359,7 +1440,7 @@ class AboutZunoPage extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('حقوق التطوير', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
                 SizedBox(height: 8),
-                Text('ZUNO تطبيق اجتماعي من تطوير Shaikho (شيخو). جميع الحقوق محفوظة لصاحب المشروع.',
+                Text('SD Lite تطبيق اجتماعي من تطوير Shaikho (شيخو). جميع الحقوق محفوظة لصاحب المشروع.',
                   style: TextStyle(height: 1.6)),
                 SizedBox(height: 18),
                 Text('الخصوصية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
@@ -1373,7 +1454,7 @@ class AboutZunoPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Text('ZUNO — Developed by Shaikho',
+          const Text('SD Lite — Developed by Shaikho',
             textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
         ],
       ),
@@ -1472,7 +1553,7 @@ class _FriendsPageState extends State<FriendsPage> {
                       final name=(p.data()['displayName']??'مستخدم').toString();
                       return ListTile(
                         leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text(name),
-                        subtitle:Text(p.data()['showOnlineStatus']==false?'حالة الظهور مخفية':p.data()['isOnline']==true?'متصل الآن':'عضو في ZUNO'),
+                        subtitle:Text(p.data()['showOnlineStatus']==false?'حالة الظهور مخفية':p.data()['isOnline']==true?'متصل الآن':'عضو في SD Lite'),
                         trailing:Wrap(spacing:0,children:[
                           IconButton(tooltip:sent?'تم إرسال الطلب':'إضافة صديق',onPressed:sent?null:()=>_sendRequest(p.id,name),icon:Icon(sent?Icons.hourglass_top:Icons.person_add_alt_1,color:navy)),
                           IconButton(tooltip:following?'إلغاء المتابعة':'متابعة',onPressed:()=>_toggleFollow(p.id,name,following),icon:Icon(following?Icons.person_remove_alt_1:Icons.add_circle_outline,color:following?Colors.grey:navy)),
@@ -1490,38 +1571,263 @@ class _FriendsPageState extends State<FriendsPage> {
 }
 
 
-class FollowListsPage extends StatelessWidget {
-  const FollowListsPage({super.key,required this.uid});
+class FollowListsPage extends StatefulWidget {
+  const FollowListsPage({super.key, required this.uid});
   final String uid;
   @override
-  Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
-    backgroundColor:pageBg,appBar:AppBar(backgroundColor:Colors.white,title:const Text('المتابعون والمتابَعون')),
-    body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-      stream:FirebaseFirestore.instance.collection('follows').where('followerId',isEqualTo:uid).snapshots(),
-      builder:(context,following)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-        stream:FirebaseFirestore.instance.collection('follows').where('followingId',isEqualTo:uid).snapshots(),
-        builder:(context,followers)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-          stream:FirebaseFirestore.instance.collection('publicProfiles').snapshots(),
-          builder:(context,users){
-            if(following.hasError||followers.hasError||users.hasError)return const Center(child:Text('تعذر تحميل قوائم المتابعة.'));
-            if(!following.hasData||!followers.hasData||!users.hasData)return const Center(child:CircularProgressIndicator());
-            final people={for(final p in users.data!.docs)p.id:p};
-            final followingIds=following.data!.docs.map((d)=>(d.data()['followingId']??'').toString()).toSet();
-            final followerIds=followers.data!.docs.map((d)=>(d.data()['followerId']??'').toString()).toSet();
-            return ListView(children:[
-              Padding(padding:const EdgeInsets.all(14),child:Text('أتابع (${followingIds.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),
-              for(final id in followingIds) if(people[id]!=null) ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text((people[id]!.data()['displayName']??'مستخدم').toString()),subtitle:const Text('أتابعه')),
-              const Divider(),
-              Padding(padding:const EdgeInsets.all(14),child:Text('يتابعونني (${followerIds.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),
-              for(final id in followerIds) if(people[id]!=null) ListTile(leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text((people[id]!.data()['displayName']??'مستخدم').toString()),subtitle:const Text('يتابعني')),
-            ]);
-          },
+  State<FollowListsPage> createState() => _FollowListsPageState();
+}
+
+class _FollowListsPageState extends State<FollowListsPage> {
+  int selectedTab = 0;
+  String searchText = '';
+  bool showInfo = true;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _followingStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _followersStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _friendsStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _peopleStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final db = FirebaseFirestore.instance;
+    _followingStream = db.collection('follows').where('followerId', isEqualTo: widget.uid).snapshots();
+    _followersStream = db.collection('follows').where('followingId', isEqualTo: widget.uid).snapshots();
+    _friendsStream = db.collection('friendships').where('members', arrayContains: widget.uid).snapshots();
+    _peopleStream = db.collection('publicProfiles').limit(200).snapshots();
+  }
+
+  Future<void> _sendFriendRequest(String targetUid, String targetName) async {
+    final db = FirebaseFirestore.instance;
+    final request = db.collection('friendRequests').doc('${widget.uid}_$targetUid');
+    try {
+      final existing = await request.get();
+      if (existing.exists) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('يوجد طلب صداقة سابق بينكما.')));
+        return;
+      }
+      final myName = FirebaseAuth.instance.currentUser?.displayName ?? 'مستخدم';
+      await request.set({
+        'fromUid': widget.uid,
+        'fromName': myName,
+        'toUid': targetUid,
+        'toName': targetName,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await db.collection('notifications').add({
+        'recipientId': targetUid,
+        'actorId': widget.uid,
+        'actorName': myName,
+        'type': 'friend_request',
+        'body': 'أرسل إليك طلب صداقة.',
+        'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال طلب الصداقة.')));
+    } on FirebaseException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال الطلب (${e.code}).')));
+    }
+  }
+
+  Future<void> _toggleFollow(String targetUid, bool isFollowing) async {
+    final db = FirebaseFirestore.instance;
+    final ref = db.collection('follows').doc('${widget.uid}_$targetUid');
+    try {
+      if (isFollowing) {
+        await ref.delete();
+      } else {
+        await ref.set({
+          'followerId': widget.uid,
+          'followingId': targetUid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        final myName = FirebaseAuth.instance.currentUser?.displayName ?? 'مستخدم';
+        await db.collection('notifications').add({
+          'recipientId': targetUid,
+          'actorId': widget.uid,
+          'actorName': myName,
+          'type': 'follow',
+          'body': 'بدأ بمتابعتك.',
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } on FirebaseException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت المتابعة (${e.code}).')));
+    }
+  }
+
+  Widget _avatar(Map<String, dynamic> data) {
+    final url = (data['avatarUrl'] ?? '').toString();
+    return CircleAvatar(
+      radius: 24,
+      backgroundColor: const Color(0xFFE4E6EB),
+      backgroundImage: url.startsWith('https://') ? NetworkImage(url) : null,
+      child: url.startsWith('https://') ? null : const Icon(Icons.person, color: navy),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('شيخو')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _followingStream,
+        builder: (context, following) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _followersStream,
+          builder: (context, followers) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _friendsStream,
+            builder: (context, friends) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _peopleStream,
+              builder: (context, people) {
+                if (following.hasError || followers.hasError || friends.hasError || people.hasError) {
+                  return const Center(child: Text('تعذر تحميل القائمة. تحقق من الاتصال وقواعد Firestore.'));
+                }
+                if (!following.hasData || !followers.hasData || !friends.hasData || !people.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final followingIds = following.data!.docs.map((d) => (d.data()['followingId'] ?? '').toString()).where((id) => id.isNotEmpty).toSet();
+                final followerIds = followers.data!.docs.map((d) => (d.data()['followerId'] ?? '').toString()).where((id) => id.isNotEmpty).toSet();
+                final friendIds = <String>{};
+                for (final doc in friends.data!.docs) {
+                  for (final id in List<String>.from(doc.data()['members'] ?? const [])) {
+                    if (id != widget.uid) friendIds.add(id);
+                  }
+                }
+                final byId = {for (final person in people.data!.docs) person.id: person};
+                Set<String> selectedIds;
+                switch (selectedTab) {
+                  case 0: selectedIds = followerIds; break;
+                  case 1: selectedIds = followingIds; break;
+                  case 2: selectedIds = friendIds; break;
+                  default:
+                    selectedIds = byId.keys.toSet()
+                      ..remove(widget.uid)
+                      ..removeAll(followerIds)
+                      ..removeAll(followingIds)
+                      ..removeAll(friendIds);
+                }
+                final normalizedSearch = searchText.trim().toLowerCase();
+                final visible = selectedIds
+                    .where((id) => byId.containsKey(id))
+                    .map((id) => byId[id]!)
+                    .where((person) => (person.data()['displayName'] ?? '').toString().toLowerCase().contains(normalizedSearch))
+                    .toList()
+                  ..sort((a, b) => (a.data()['displayName'] ?? '').toString().compareTo((b.data()['displayName'] ?? '').toString()));
+                final count = selectedTab == 0 ? followerIds.length
+                    : selectedTab == 1 ? followingIds.length
+                    : selectedTab == 2 ? friendIds.length : visible.length;
+                const labels = ['المتابعون', 'المتابعة', 'الأصدقاء', 'الاقتراحات'];
+                return Column(children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Row(children: [
+                      for (var i = 0; i < labels.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: ChoiceChip(
+                            label: Text(labels[i]),
+                            selected: selectedTab == i,
+                            selectedColor: const Color(0xFFE7F1FF),
+                            labelStyle: TextStyle(color: selectedTab == i ? const Color(0xFF1877F2) : Colors.black87, fontWeight: FontWeight.w600),
+                            onSelected: (_) => setState(() => selectedTab = i),
+                          ),
+                        ),
+                    ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                    child: TextField(
+                      onChanged: (value) => setState(() => searchText = value),
+                      decoration: InputDecoration(
+                        hintText: 'بحث',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: const Color(0xFFF0F2F5),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text('$count ${labels[selectedTab]}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  if (showInfo && selectedTab == 0)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFFF0F2F5), borderRadius: BorderRadius.circular(14)),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                          Text('حول عدد المتابعين', style: TextStyle(fontWeight: FontWeight.bold)),
+                          SizedBox(height: 4),
+                          Text('هنا تظهر الحسابات التي تتابعك، ويمكنك فتح ملفاتهم الشخصية أو إرسال طلب صداقة.', style: TextStyle(height: 1.4)),
+                        ])),
+                        IconButton(onPressed: () => setState(() => showInfo = false), icon: const Icon(Icons.close, color: Colors.black54)),
+                      ]),
+                    ),
+                  Expanded(
+                    child: visible.isEmpty
+                        ? Center(child: Text(normalizedSearch.isEmpty ? 'لا توجد حسابات في هذه القائمة بعد.' : 'لا توجد نتائج مطابقة للبحث.'))
+                        : ListView.separated(
+                            itemCount: visible.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1, indent: 16, endIndent: 16),
+                            itemBuilder: (context, index) {
+                              final person = visible[index];
+                              final data = person.data();
+                              final name = (data['displayName'] ?? 'مستخدم').toString();
+                              final isFollowing = followingIds.contains(person.id);
+                              final isFriend = friendIds.contains(person.id);
+                              Widget? action;
+                              if (selectedTab == 1) {
+                                action = TextButton(onPressed: () => _toggleFollow(person.id, isFollowing), child: const Text('إلغاء المتابعة'));
+                              } else if (selectedTab == 2) {
+                                action = const Chip(label: Text('صديق'), visualDensity: VisualDensity.compact);
+                              } else if (!isFriend) {
+                                action = FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1877F2), foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+                                  onPressed: () => _sendFriendRequest(person.id, name),
+                                  child: const Text('إضافة صديق'),
+                                );
+                              }
+                              return ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+                                leading: _avatar(data),
+                                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                subtitle: Text(selectedTab == 0 ? 'يتابعك' : selectedTab == 1 ? 'تتابعه' : selectedTab == 2 ? 'صديق' : 'اقتراح لك'),
+                                trailing: action,
+                                onTap: () => showDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => Directionality(
+                                    textDirection: TextDirection.rtl,
+                                    child: AlertDialog(
+                                      title: Text(name),
+                                      content: Text((data['bio'] ?? 'لا توجد نبذة شخصية.').toString()),
+                                      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ]);
+              },
+            ),
+          ),
         ),
       ),
     ),
-  ));
+  );
 }
-
 
 class BlockedUsersPage extends StatelessWidget {
   const BlockedUsersPage({super.key, required this.uid});
@@ -1598,7 +1904,7 @@ class AdminDashboardPage extends StatelessWidget {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: pageBg,
-      appBar: AppBar(backgroundColor: Colors.white, title: const Text('لوحة إدارة ZUNO')),
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('لوحة إدارة SD Lite')),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('admins').doc(uid).snapshots(),
         builder: (context, access) {
@@ -1759,7 +2065,7 @@ class NotificationsPage extends StatelessWidget {
                           child: Icon(icon, color: navy),
                         ),
                         title: Text(
-                          (data['actorName'] ?? 'مستخدم ZUNO').toString(),
+                          (data['actorName'] ?? 'مستخدم SD Lite').toString(),
                           style: TextStyle(
                             fontWeight:
                                 read ? FontWeight.normal : FontWeight.bold,
@@ -1816,7 +2122,7 @@ class PostPreviewPage extends StatelessWidget {
         return ListView(padding: const EdgeInsets.all(14), children: [
           Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(16), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((data['authorName'] ?? 'مستخدم ZUNO').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+              Text((data['authorName'] ?? 'مستخدم SD Lite').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
               const SizedBox(height: 6),
               Text(relativeTime(data['createdAt']), style: const TextStyle(color: Colors.black54, fontSize: 12)),
               const Divider(height: 24),
@@ -1848,7 +2154,7 @@ class _SearchPageState extends State<SearchPage> {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: pageBg,
-      appBar: AppBar(title: const Text('البحث في ZUNO'), backgroundColor: Colors.white),
+      appBar: AppBar(title: const Text('البحث في SD Lite'), backgroundColor: Colors.white),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(14),
@@ -1895,15 +2201,15 @@ class _SearchPageState extends State<SearchPage> {
                     for (final person in people)
                       ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.person)),
-                        title: Text((person.data()['displayName'] ?? 'مستخدم ZUNO').toString()),
-                        subtitle: Text(person.data()['showOnlineStatus'] == false ? 'حالة الظهور مخفية' : person.data()['isOnline'] == true ? 'متصل الآن' : 'عضو في ZUNO'),
+                        title: Text((person.data()['displayName'] ?? 'مستخدم SD Lite').toString()),
+                        subtitle: Text(person.data()['showOnlineStatus'] == false ? 'حالة الظهور مخفية' : person.data()['isOnline'] == true ? 'متصل الآن' : 'عضو في SD Lite'),
                         trailing: PopupMenuButton<String>(
                           tooltip: 'خيارات المستخدم',
                           onSelected: (action) async {
                             if (action == 'chat') {
                               Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
                                 myUid: widget.uid, myName: widget.userName, otherUid: person.id,
-                                otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
+                                otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
                               )));
                             } else if (action == 'block') {
                               try {
@@ -1939,7 +2245,7 @@ class _SearchPageState extends State<SearchPage> {
                         ),
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
                           myUid: widget.uid, myName: widget.userName, otherUid: person.id,
-                          otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
+                          otherName: (person.data()['displayName'] ?? 'مستخدم SD Lite').toString(),
                         ))),
                       ),
                   ],
@@ -1950,7 +2256,7 @@ class _SearchPageState extends State<SearchPage> {
                       Card(color: Colors.white, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                         child: ListTile(
                           leading: const CircleAvatar(child: Icon(Icons.article_outlined)),
-                          title: Text((post.data()['authorName'] ?? 'مستخدم ZUNO').toString()),
+                          title: Text((post.data()['authorName'] ?? 'مستخدم SD Lite').toString()),
                           subtitle: Text((post.data()['body'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis),
                           trailing: PopupMenuButton<String>(
                             onSelected: (action) async {
