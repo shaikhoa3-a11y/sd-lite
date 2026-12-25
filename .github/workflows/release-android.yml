@@ -50,6 +50,8 @@ jobs:
           set -euo pipefail
           flutter create --platforms=android --project-name sd_lite --org com.shaikho build_app
           cp -R android/lib build_app/
+          rm -rf build_app/test
+          mkdir -p build_app/test
           if [ -d android/test ]; then cp -R android/test/. build_app/test/; fi
           if [ -d android/android ]; then cp -R android/android/. build_app/android/; fi
           cp android/pubspec.yaml build_app/pubspec.yaml
