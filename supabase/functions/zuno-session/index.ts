@@ -16,7 +16,7 @@ function json(body: unknown, status = 200) {
       "cache-control": "no-store",
       "access-control-allow-origin": "*",
       "access-control-allow-headers": "authorization, content-type, apikey",
-      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
     },
   });
 }
@@ -35,6 +35,17 @@ function adminClient() {
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return json({ ok: true });
+  if (req.method === "GET") {
+    try {
+      const db = adminClient();
+      const { error } = await db.from("users").select("id").limit(1);
+      if (error) throw error;
+      return json({ ok: true, database: "reachable" });
+    } catch (error) {
+      console.error("zuno-session health check failed:", error instanceof Error ? error.message : "unknown_error");
+      return json({ ok: false, database: "unavailable" }, 503);
+    }
+  }
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   const header = req.headers.get("authorization") ?? "";
