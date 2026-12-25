@@ -335,10 +335,16 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['actorId', 'actorName', 'recipientId', 'type', 'body', 'read', 'createdAt'])
         && request.resource.data.actorId == request.auth.uid
         && request.resource.data.actorName is string
+        && request.resource.data.actorName.size() <= 80
         && request.resource.data.recipientId is string
+        && request.resource.data.recipientId.size() > 0
         && request.resource.data.recipientId != request.auth.uid
-        && request.resource.data.type is string
+        && request.resource.data.type in [
+          'mention', 'comment_reaction', 'comment_reply', 'post_comment',
+          'friend_request', 'friend_accepted', 'follow', 'message'
+        ]
         && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
         && request.resource.data.body.size() <= 500
         && request.resource.data.read == false
         && request.resource.data.createdAt is timestamp
