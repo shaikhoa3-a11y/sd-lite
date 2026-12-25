@@ -3421,7 +3421,9 @@ class PublicProfilePage extends StatelessWidget {
                         ),
                       ],
                     ),
-
+                    ),
+                  ),
+                ),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Text('المنشورات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
