@@ -15,9 +15,13 @@ class AppConfig {
     return uri != null &&
         uri.scheme == 'https' &&
         uri.host.isNotEmpty &&
+        uri.port >= 1 &&
+        uri.port <= 65535 &&
         uri.userInfo.isEmpty &&
         !uri.hasQuery &&
         !uri.hasFragment &&
+        !value.contains('\\\\') &&
+        !RegExp(r'[\\u007f-\\u009f]').hasMatch(value) &&
         value.codeUnits.every((unit) => unit > 0x20);
   }
 
