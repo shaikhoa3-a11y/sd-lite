@@ -235,13 +235,15 @@ class _LoginPageState extends State<LoginPage> {
         // server-side account before entering the app. Firebase remains the
         // source of authentication credentials.
         if (AppConfig.hasApiBaseUrl) {
-          try {
-            await ZunoApi.syncFirebaseSession();
-          } catch (error) {
-            // Firebase/Firestore remain the active app data path. A temporary
-            // API outage must not prevent an otherwise valid Firebase sign-in.
-            debugPrint('ZUNO backend session sync deferred: $error');
-          }
+          // Sync the optional server profile in the background. Firebase and
+          // Firestore remain the active app path, so API latency/outages do not
+          // delay or block a successful sign-in.
+          unawaited(ZunoApi.syncFirebaseSession().then<void>(
+            (_) {},
+            onError: (Object error) {
+              debugPrint('ZUNO backend session sync deferred: $error');
+            },
+          ));
         }
         if (mounted) {
           Navigator.pushReplacement(context, MaterialPageRoute(
