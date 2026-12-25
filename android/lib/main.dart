@@ -504,6 +504,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       await ref.set({
         'memberIds': ids, 'memberNames': names, 'isGroup': true,
         'groupName': group['name'], 'createdBy': widget.uid,
+        'memberRoles': {for (final id in ids) id: id == widget.uid ? 'owner' : 'member'},
         'lastMessage': '', 'updatedAt': FieldValue.serverTimestamp(),
       });
       if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => GroupChatPage(
@@ -1969,6 +1970,8 @@ class _GroupChatPageState extends State<GroupChatPage> {
       final usersSnap = await FirebaseFirestore.instance.collection('publicProfiles').get();
       final people = usersSnap.docs;
       final selected = <String>{...List<String>.from(groupData['memberIds'] ?? const [])};
+      final roles = Map<String, dynamic>.from(groupData['memberRoles'] ?? const <String, dynamic>{});
+      final moderators = <String>{for (final entry in roles.entries) if (entry.value == 'moderator') entry.key};
       final nameController = TextEditingController(text: (groupData['groupName'] ?? currentGroupName).toString());
       final save = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
         builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
@@ -1979,11 +1982,23 @@ class _GroupChatPageState extends State<GroupChatPage> {
             const Align(alignment: Alignment.centerRight, child: Text('الأعضاء')),
             SizedBox(height: 300, child: ListView(children: [
               for (final person in people)
-                CheckboxListTile(
-                  value: selected.contains(person.id),
-                  title: Text((person.data()['displayName'] ?? 'مستخدم').toString()),
-                  onChanged: person.id == widget.myUid ? null : (v) => refresh(() { if (v == true) { selected.add(person.id); } else { selected.remove(person.id); } }),
-                ),
+                Column(children: [
+                  CheckboxListTile(
+                    value: selected.contains(person.id),
+                    title: Text((person.data()['displayName'] ?? 'مستخدم').toString()),
+                    onChanged: person.id == widget.myUid ? null : (v) => refresh(() {
+                      if (v == true) { selected.add(person.id); } else { selected.remove(person.id); moderators.remove(person.id); }
+                    }),
+                  ),
+                  if (selected.contains(person.id) && person.id != widget.myUid)
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsetsDirectional.only(start: 30, end: 8),
+                      title: const Text('منح صلاحية مشرف'),
+                      value: moderators.contains(person.id),
+                      onChanged: (v) => refresh(() { if (v) { moderators.add(person.id); } else { moderators.remove(person.id); } }),
+                    ),
+                ]),
             ])),
           ])),
           actions: [
@@ -2002,6 +2017,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
         'groupName': nameController.text.trim(),
         'memberIds': selected.toList(),
         'memberNames': memberNames,
+        'memberRoles': {for (final id in selected) id: id == widget.myUid ? 'owner' : moderators.contains(id) ? 'moderator' : 'member'},
         'updatedAt': FieldValue.serverTimestamp(),
       });
       if (mounted) setState(() => currentGroupName = nameController.text.trim());
