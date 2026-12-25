@@ -21,10 +21,10 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 
 ## Phase 1 — privacy and authorization (release blocker)
 
-- [ ] Enforce profile visibility in every profile/search/friend/follower lookup.
-- [ ] Implement a real friends-only post audience, or remove that choice until it is enforced. Current post rules accept only `public` and `onlyMe`.
-- [ ] Ensure owners can see their own `onlyMe` posts without exposing them to other accounts.
-- [ ] Enforce friend-request privacy (`everyone` / `friendsOfFriends`) in writes and rules.
+- [ ] Enforce profile visibility in every profile/search/friend/follower lookup. The UI disables the unsupported friends-only option pending complete enforcement.
+- [x] Remove the friends-only post choice from active use until it is enforced: the UI now disables it and falls back to supported audiences. Implementing the feature remains deferred.
+- [x] Ensure owners can see their own `onlyMe` posts without exposing them to other accounts: feed now merges the public feed with an author-only query; Firestore post reads already restrict non-public posts to their author/admin.
+- [ ] Enforce friend-request privacy (`everyone` / `friendsOfFriends`) in writes and rules. The unsupported friends-of-friends option is disabled in the UI for now.
 - [ ] Enforce tagging preference in the post flow and rules; test legacy profiles and disabled recipients.
 - [ ] Decide story audience and enforce it; current story reads are available to all signed-in users.
 - [ ] Review conversation creation/member changes and group role changes against unauthorized member injection.
@@ -75,6 +75,7 @@ Do not enable Blaze, add paid services, change the package ID/project, or commit
 ## Current verified status
 
 - [x] Development branch #70 compiled successfully; Flutter analyze, debug APK build, and artifact upload succeeded.
+- [ ] Rebuild and verify the current post-#70 feed/privacy UI corrections.
 - [x] Post mention picker and Firestore in-app mention notifications are present in the development branch.
 - [x] Initial owner/member role metadata and owner-managed moderator assignment are present.
 - [ ] This is not a final release: current artifact is a debug APK.
