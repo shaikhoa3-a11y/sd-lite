@@ -1,6 +1,6 @@
 # ZUNO Firestore Security Test Plan
 
-Status: **test plan only — these cases have not yet been executed against the Firebase Emulator or production project.**
+Status: **the repository now runs an automated subset against the Firebase Emulator in GitHub Actions; the full matrix and production project have not been verified.**
 
 Run this plan against a disposable Firebase project/emulator configured with the exact `firestore.rules` from this branch. Use separate authenticated identities:
 - User A and User B: ordinary verified accounts.
@@ -37,6 +37,10 @@ Do not use real user data for destructive tests.
 | Stories | Signed-in user reads expired story | Deny |
 | Friend requests | A creates request to B with no block in either direction | Allow |
 | Friend requests | A creates request to self or to blocked user | Deny |
+| Friend requests | B accepts A's pending request after either participant blocks the other | Deny |
+| Friendships | A creates a friendship for a pair with a block in either direction | Deny |
+| Public profiles | A adds email/phone to `publicProfiles/A` | Deny |
+| Public profiles | A sets an unsupported `friends` visibility value | Deny |
 | Blocks | A reads B's block record when A is neither participant | Deny |
 | Notifications | Recipient reads and marks own notification read | Allow |
 | Notifications | Another user reads or edits it | Deny |
@@ -56,7 +60,7 @@ Rules are not query filters. For each collection query used by the app, verify t
 
 ## Release gate
 
-1. Run the matrix against the Firebase Emulator using the exact branch rules.
+1. Run the full matrix against the Firebase Emulator using the exact branch rules. The current automated suite covers only a subset.
 2. Fix any rule/query mismatch and repeat the full matrix.
 3. Review the final rules file and deploy it manually in Firebase Console only after approval.
 4. Verify the deployed rules version and test two ordinary accounts plus the owner/admin accounts in a controlled test.
