@@ -658,16 +658,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                       ? 'متصل الآن'
                       : 'آخر ظهور: ${relativeTime(person.data()['lastSeen'])}'),
               trailing: const Icon(Icons.chevron_left),
-              onTap: () {
-                Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => ChatPage(
-                    myUid: widget.uid,
-                    myName: widget.user,
-                    otherUid: person.id,
-                    otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
-                  ),
-                ));
-              },
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfilePage(
+                uid: widget.uid, viewerName: widget.user, personId: person.id,
+              ))),
             ),
         ],
       );
@@ -1393,7 +1386,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:FilledButton.icon(onPressed:()=>_editProfile(data),icon:const Icon(Icons.edit),label:const Text('تعديل الملف الشخصي'))),
         Card(color:Colors.white,margin:const EdgeInsets.all(14),child:Column(children:[
-          ListTile(leading:const Icon(Icons.lock_outline),title:const Text('الإعدادات والخصوصية'),subtitle:const Text('التحكم في خصوصية الملف والمنشورات والإشارات'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PrivacySettingsPage(uid:widget.uid,initial:data)))),
+          ListTile(leading:const Icon(Icons.lock_outline),title:const Text('الإعدادات والخصوصية'),subtitle:const Text('التحكم في خصوصية الملف والمنشورات والإشارات'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SettingsHubPage(uid:widget.uid)))),
           const Divider(height:1),
           SwitchListTile(secondary:const Icon(Icons.visibility_outlined),title:const Text('إظهار حالة الظهور'),subtitle:Text(show?'يمكن للآخرين معرفة أنك متصل وآخر ظهورك':'حالة ظهورك مخفية'),value:show,onChanged:_updatePresence),
           ListTile(leading:const Icon(Icons.people_outline),title:const Text('المتابعون والمتابَعون'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsPage(uid:widget.uid)))),
@@ -1408,6 +1401,145 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   );
 
   Widget _profileCount(String label, Query<Map<String,dynamic>> query) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:query.snapshots(),builder:(context,s)=>Column(children:[Text('${s.data?.docs.length ?? 0}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:Colors.black54,fontSize:12))]));
+}
+
+
+class SettingsHubPage extends StatelessWidget {
+  const SettingsHubPage({super.key, required this.uid});
+  final String uid;
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(title: const Text('إعدادات ZUNO'), backgroundColor: Colors.white),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+        builder: (context, snap) {
+          final data = snap.data?.data() ?? <String, dynamic>{};
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            Card(color: Colors.white, child: Column(children: [
+              ListTile(leading: const Icon(Icons.person_outline), title: const Text('معلومات الحساب'), subtitle: const Text('الاسم والنبذة والبيانات الشخصية'), onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('يمكن تعديل الاسم والنبذة من صفحة الملف الشخصي. البريد وتاريخ الميلاد خاصان ولا يظهران للعامة.')))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.lock_outline), title: const Text('الخصوصية'), subtitle: const Text('خصوصية الملف والمنشورات وطلبات الصداقة والإشارات'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PrivacySettingsPage(uid: uid, initial: data)))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.security_outlined), title: const Text('الأمان'), subtitle: const Text('إدارة جلسة الحساب وتسجيل الخروج'), onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(title: const Text('أمان الحساب'), content: const Text('استخدم كلمة مرور قوية ولا تشارك رمز التحقق. يمكنك تسجيل الخروج من هذا الجهاز.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))]))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.history), title: const Text('النشاط'), subtitle: const Text('المتابعون والمتابَعون'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListsPage(uid: uid)))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.block_outlined), title: const Text('الحظر'), subtitle: const Text('عرض الأشخاص الذين حظرتهم'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BlockedUsersPage(uid: uid)))),
+            ])),
+            Card(color: Colors.white, child: Column(children: [
+              ListTile(leading: const Icon(Icons.lightbulb_outline), title: const Text('صندوق الاقتراحات'), subtitle: const Text('أرسل اقتراحاً أو بلّغ عن مشكلة للمالك'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SuggestionPage(uid: uid)))),
+              const Divider(height: 1),
+              ListTile(leading: const Icon(Icons.info_outline), title: const Text('حول التطبيق'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutZunoPage()))),
+            ])),
+          ]);
+        },
+      ),
+    ),
+  );
+}
+
+class SuggestionPage extends StatefulWidget {
+  const SuggestionPage({super.key, required this.uid});
+  final String uid;
+  @override State<SuggestionPage> createState() => _SuggestionPageState();
+}
+class _SuggestionPageState extends State<SuggestionPage> {
+  final title = TextEditingController();
+  final body = TextEditingController();
+  String category = 'اقتراح';
+  bool sending = false;
+  @override void dispose() { title.dispose(); body.dispose(); super.dispose(); }
+  Future<void> send() async {
+    if (sending || body.text.trim().length < 5) return;
+    setState(() => sending = true);
+    try {
+      final user = await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).get();
+      await FirebaseFirestore.instance.collection('suggestions').add({
+        'userId': widget.uid,
+        'userName': (user.data()?['displayName'] ?? 'مستخدم ZUNO').toString(),
+        'category': category,
+        'title': title.text.trim(),
+        'body': body.text.trim(),
+        'status': 'new',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      title.clear(); body.clear();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل اقتراحك إلى صندوق المالك. شكراً لمساهمتك.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال الاقتراح. حاول مرة أخرى.')));
+    } finally { if (mounted) setState(() => sending = false); }
+  }
+  @override Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('صندوق الاقتراحات')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('رسالتك تصل إلى صندوق الاقتراحات المخصص لإدارة ZUNO.', style: TextStyle(height: 1.6)),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: category, decoration: const InputDecoration(labelText: 'نوع الرسالة'), items: const [
+          DropdownMenuItem(value: 'اقتراح', child: Text('اقتراح')),
+          DropdownMenuItem(value: 'مشكلة', child: Text('الإبلاغ عن مشكلة')),
+          DropdownMenuItem(value: 'شكوى', child: Text('شكوى')),
+        ], onChanged: (v) => setState(() => category = v ?? 'اقتراح')),
+        const SizedBox(height: 12),
+        TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان مختصر')),
+        const SizedBox(height: 12),
+        TextField(controller: body, minLines: 5, maxLines: 8, maxLength: 2000, decoration: const InputDecoration(labelText: 'اكتب رسالتك')),
+        const SizedBox(height: 12),
+        FilledButton.icon(onPressed: sending ? null : send, icon: const Icon(Icons.send), label: Text(sending ? 'جارٍ الإرسال...' : 'إرسال إلى المالك')),
+      ]),
+    ),
+  );
+}
+
+class PublicProfilePage extends StatelessWidget {
+  const PublicProfilePage({super.key, required this.uid, required this.viewerName, required this.personId});
+  final String uid, viewerName, personId;
+  Future<void> _block(BuildContext context) async {
+    try {
+      await FirebaseFirestore.instance.collection('blocks').doc('${uid}_${personId}').set({
+        'blockerId': uid, 'blockedId': personId, 'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حظر الحساب.')));
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر حظر الحساب.')));
+    }
+  }
+  @override Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: pageBg,
+      appBar: AppBar(title: const Text('الملف الشخصي')),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('publicProfiles').doc(personId).snapshots(),
+        builder: (context, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.data!.exists) return const Center(child: Text('هذا الملف غير متاح.'));
+          final p = snap.data!.data()!;
+          final name = (p['displayName'] ?? 'مستخدم ZUNO').toString();
+          final avatar = (p['avatarUrl'] ?? '').toString();
+          final privateProfile = p['profileVisibility'] == 'friends';
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            const SizedBox(height: 18),
+            Center(child: CircleAvatar(radius: 48, backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null, child: avatar.startsWith('https://') ? null : const Icon(Icons.person, size: 42))),
+            const SizedBox(height: 12),
+            Text(name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+            if (!privateProfile && (p['nickname'] ?? '').toString().isNotEmpty) Text(p['nickname'].toString(), textAlign: TextAlign.center),
+            if (!privateProfile && (p['bio'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(p['bio'].toString(), textAlign: TextAlign.center)),
+            if (privateProfile) const Padding(padding: EdgeInsets.all(12), child: Text('هذا الملف خاص. بعض المعلومات والمنشورات غير متاحة.', textAlign: TextAlign.center)),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+              FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(myUid: uid, myName: viewerName, otherUid: personId, otherName: name))), icon: const Icon(Icons.message), label: const Text('مراسلة')),
+              OutlinedButton.icon(onPressed: () => _block(context), icon: const Icon(Icons.block), label: const Text('حظر')),
+              IconButton(tooltip: 'نسخ رابط الملف', onPressed: () async { await Clipboard.setData(ClipboardData(text: 'zuno://profile/${personId}')); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ رابط الملف.'))); }, icon: const Icon(Icons.link)),
+            ]),
+          ]);
+        },
+      ),
+    ),
+  );
 }
 
 class PrivacySettingsPage extends StatefulWidget {
@@ -2192,7 +2324,7 @@ class _SearchPageState extends State<SearchPage> {
             autofocus: true,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'ابحث عن أشخاص أو منشورات...',
+              hintText: 'ابحث عن أشخاص أو منشورات أو الصق رابط الملف/المعرّف...',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _query.text.isEmpty ? null : IconButton(
                 icon: const Icon(Icons.close),
@@ -2214,7 +2346,7 @@ class _SearchPageState extends State<SearchPage> {
                 final term = _term;
                 final people = userSnap.data!.docs.where((d) {
                   final name = (d.data()['displayName'] ?? '').toString().toLowerCase();
-                  return d.id != widget.uid && term.isNotEmpty && name.contains(term);
+                  final linkId = term.startsWith('zuno://profile/') ? term.substring('zuno://profile/'.length) : term;\n                  return d.id != widget.uid && term.isNotEmpty && (name.contains(term) || d.id.toLowerCase() == linkId);
                 }).toList();
                 final posts = postSnap.data!.docs.where((d) {
                   final data = d.data();
@@ -2272,9 +2404,8 @@ class _SearchPageState extends State<SearchPage> {
                             PopupMenuItem(value: 'report', child: Text('الإبلاغ عن المستخدم')),
                           ],
                         ),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatPage(
-                          myUid: widget.uid, myName: widget.userName, otherUid: person.id,
-                          otherName: (person.data()['displayName'] ?? 'مستخدم ZUNO').toString(),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfilePage(
+                          uid: widget.uid, viewerName: widget.userName, personId: person.id,
                         ))),
                       ),
                   ],
