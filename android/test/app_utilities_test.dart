@@ -4,6 +4,19 @@ import 'package:sd_lite/main.dart';
 
 void main() {
   group('ZUNO shared app utilities', () {
+    test('rejected friend requests can be sent again', () {
+      expect(canRetryFriendRequest('rejected'), isTrue);
+    });
+
+    test('pending and accepted friend requests cannot be resent', () {
+      expect(canRetryFriendRequest('pending'), isFalse);
+      expect(canRetryFriendRequest('accepted'), isFalse);
+    });
+
+    test('a new friend request can be sent when no prior request exists', () {
+      expect(canRetryFriendRequest(null), isTrue);
+    });
+
     test('missing timestamps are presented as now', () {
       expect(relativeTime(null), 'الآن');
     });
