@@ -84,12 +84,13 @@ Target app version: 0.2.0 (release number to be assigned when implementation is 
 
 Only trusted project owners should create documents in `admins`. The first owner's role must be exactly `super_admin`; `owner` is not recognized by the current Firestore rules. Do not add a public registration flow or allow client writes to this collection.
 - The Firestore rules file in this repository must be published in Firebase Console before the moderation screen and tightened group-management rules can be used. No billing or Blaze upgrade is needed for this manual setup.
-- The current Android workflow runs `flutter analyze` before creating the debug APK. A successful CI build does not replace two-account functional testing or a production signing review.
+- The current Android workflow runs unit/widget tests and `flutter analyze` before creating a debug APK and a release-mode validation AAB. The latest verified run (51788756238) passed both test and analysis steps and produced both artifacts. A successful CI build does not replace two-account functional testing, physical-device testing, or production signing review.
+- Supabase security was checked live: all nine public tables have RLS enabled, and the `anon` and `authenticated` roles have no table SELECT privileges; only the server `service_role` does. The Supabase security checks returned no warning-or-higher findings. The linter's informational `RLS enabled without policy` notices are consistent with this intentionally server-only, deny-by-default database setup; do not add client policies unless the architecture changes.
 
 ## Remaining release gates (do not mark complete prematurely)
 
 - English translations and a user-facing language selector are not yet implemented across the hard-coded Arabic UI.
-- Android registration currently uses Firebase's email verification link. The backend's six-digit email-code API is implemented separately but is not yet connected to the Android registration screens; this requires a deployed API URL and an Android integration/test pass.
+- Android registration currently uses Firebase's email verification link. The configured Supabase Edge Function is live and performs best-effort Firebase-session profile synchronization only; it is not the six-digit email-code API. The six-digit code routes remain in the separate Express/PostgreSQL backend, which is not deployed or wired into Android. Connecting them requires a trusted deployment and an Android integration/test pass.
 - Photo/video/avatar/cover uploads remain deferred; ImageKit signing is present in the backend, but the Flutter upload client, server-side post-upload verification, and deletion flow are not yet integrated.
 - FCM push delivery is not enabled; current notifications are Firestore in-app records only. Background sounds require FCM configuration and device testing.
 - Notification sound selection requires bundled audio assets and a playback/notification plugin; do not represent a generic UI click as a notification tone.
