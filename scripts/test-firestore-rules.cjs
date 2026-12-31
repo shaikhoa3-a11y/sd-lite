@@ -125,6 +125,38 @@ async function main() {
       updatedAt: serverTimestamp(),
     }));
 
+    const postRef = doc(alice, 'posts/post-interactions');
+    await assertSucceeds(setDoc(postRef, {
+      authorId: 'alice',
+      body: 'منشور لاختبار التعليقات',
+      audience: 'public',
+      createdAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(bob, 'posts/post-interactions/comments/comment-1'), {
+      authorId: 'bob',
+      authorName: 'Bob',
+      body: 'تعليق تجريبي',
+      createdAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(alice, 'posts/post-interactions/comments/comment-1/replies/reply-1'), {
+      authorId: 'alice',
+      authorName: 'Alice',
+      body: 'رد على التعليق',
+      createdAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(alice, 'posts/post-interactions/comments/comment-1/reactions/alice'), {
+      userId: 'alice',
+      type: 'support',
+      emoji: '🫂',
+      label: 'ادعمه',
+      createdAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(doc(bob, 'posts/post-interactions/comments/comment-1/reactions/alice'), {
+      userId: 'bob',
+      type: 'angry',
+      createdAt: serverTimestamp(),
+    }));
+
     await assertFails(setDoc(doc(alice, 'admins/alice'), { role: 'owner' }));
 
     await assertSucceeds(setDoc(doc(alice, 'posts/post-1'), {
