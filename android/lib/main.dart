@@ -1587,19 +1587,36 @@ class PrivacySettingsPage extends StatefulWidget {
 }
 class _PrivacySettingsPageState extends State<PrivacySettingsPage>{
   late String profileVisibility,defaultAudience,friendRequests; bool allowTags=true;
-  @override void initState(){super.initState();profileVisibility=(widget.initial['profileVisibility']??'public').toString();defaultAudience=(widget.initial['defaultPostAudience']??'public').toString();friendRequests=(widget.initial['friendRequestPrivacy']??'everyone').toString();allowTags=widget.initial['allowTagging']!=false;}
-  Future<void> save()async{final data={'profileVisibility':profileVisibility,'defaultPostAudience':defaultAudience,'friendRequestPrivacy':friendRequests,'allowTagging':allowTags,'updatedAt':FieldValue.serverTimestamp()};try{await FirebaseFirestore.instance.collection('users').doc(widget.uid).set(data,SetOptions(merge:true));await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).set({'profileVisibility':profileVisibility,'allowTagging':allowTags,'updatedAt':FieldValue.serverTimestamp()},SetOptions(merge:true));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ إعدادات الخصوصية.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر حفظ الإعدادات.')));}}
+  @override void initState(){super.initState();
+    // Friends-only visibility and friends-of-friends requests are not yet enforced by Firestore rules.
+    // Fall back to the supported choices instead of presenting a privacy control that does not work.
+    profileVisibility='public';
+    final savedAudience=(widget.initial['defaultPostAudience']??'public').toString();
+    defaultAudience=savedAudience=='onlyMe'?'onlyMe':'public';
+    friendRequests='everyone';
+    allowTags=widget.initial['allowTagging']!=false;
+  }
+  Future<void> save()async{
+    // Persist only audiences currently enforced by Firestore rules.
+    final safeAudience=defaultAudience=='onlyMe'?'onlyMe':'public';
+    final data={'profileVisibility':'public','defaultPostAudience':safeAudience,'friendRequestPrivacy':'everyone','allowTagging':allowTags,'updatedAt':FieldValue.serverTimestamp()};
+    try{
+      await FirebaseFirestore.instance.collection('users').doc(widget.uid).set(data,SetOptions(merge:true));
+      await FirebaseFirestore.instance.collection('publicProfiles').doc(widget.uid).set({'profileVisibility':'public','allowTagging':allowTags,'updatedAt':FieldValue.serverTimestamp()},SetOptions(merge:true));
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ الإعدادات المدعومة حالياً. خيارات الأصدقاء والإشارات ستُفعّل بعد استكمال حماية قواعد البيانات.')));
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر حفظ الإعدادات.')));}
+  }
   @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('الإعدادات والخصوصية')),body:ListView(padding:const EdgeInsets.all(16),children:[
     const Text('خصوصية الملف الشخصي',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
     RadioListTile<String>(value:'public',groupValue:profileVisibility,title:const Text('عام'),subtitle:const Text('يمكن للمستخدمين المسجلين مشاهدة ملفك العام'),onChanged:(v)=>setState(()=>profileVisibility=v!)),
-    RadioListTile<String>(value:'friends',groupValue:profileVisibility,title:const Text('الأصدقاء فقط'),onChanged:(v)=>setState(()=>profileVisibility=v!)),
+    RadioListTile<String>(value:'friends',groupValue:profileVisibility,title:const Text('الأصدقاء فقط (قريباً)'),subtitle:const Text('غير متاح مؤقتاً حتى تكتمل حماية الملفات الخاصة.'),onChanged:null),
     const Divider(),const Text('الجمهور الافتراضي للمنشورات',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
     RadioListTile<String>(value:'public',groupValue:defaultAudience,title:const Text('عام'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
-    RadioListTile<String>(value:'friends',groupValue:defaultAudience,title:const Text('الأصدقاء'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
+    RadioListTile<String>(value:'friends',groupValue:defaultAudience,title:const Text('الأصدقاء (قريباً)'),subtitle:const Text('غير متاح مؤقتاً حتى تُفرض صلاحيات الأصدقاء في قاعدة البيانات.'),onChanged:null),
     RadioListTile<String>(value:'onlyMe',groupValue:defaultAudience,title:const Text('أنا فقط'),onChanged:(v)=>setState(()=>defaultAudience=v!)),
     const Divider(),const Text('طلبات الصداقة',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
     RadioListTile<String>(value:'everyone',groupValue:friendRequests,title:const Text('الجميع'),onChanged:(v)=>setState(()=>friendRequests=v!)),
-    RadioListTile<String>(value:'friendsOfFriends',groupValue:friendRequests,title:const Text('أصدقاء الأصدقاء'),onChanged:(v)=>setState(()=>friendRequests=v!)),
+    RadioListTile<String>(value:'friendsOfFriends',groupValue:friendRequests,title:const Text('أصدقاء الأصدقاء (قريباً)'),subtitle:const Text('طلبات الصداقة متاحة للجميع حالياً.'),onChanged:null),
     SwitchListTile(value:allowTags,title:const Text('السماح بالإشارة إليّ'),onChanged:(v)=>setState(()=>allowTags=v)),
     const SizedBox(height:12),FilledButton(onPressed:save,child:const Text('حفظ الإعدادات')),
   ])));
