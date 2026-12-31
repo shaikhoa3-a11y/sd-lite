@@ -253,7 +253,8 @@ service cloud.firestore {
         && request.resource.data.memberIds.size() >= 2 && request.resource.data.memberIds.size() <= 50
         && directPairNotBlocked(request.resource.data.memberIds)
         && (
-          request.resource.data.isGroup != true
+          !('isGroup' in request.resource.data)
+          || request.resource.data.isGroup != true
           || (
             request.resource.data.createdBy == request.auth.uid
             && request.resource.data.memberRoles is map
