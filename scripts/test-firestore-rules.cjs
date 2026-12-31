@@ -83,6 +83,48 @@ async function main() {
     });
     await assertSucceeds(textBatch.commit());
 
+    const groupRef = doc(alice, 'conversations/group-1');
+    await assertSucceeds(setDoc(groupRef, {
+      memberIds: ['alice', 'bob'],
+      memberNames: { alice: 'Alice', bob: 'Bob' },
+      memberRoles: { alice: 'owner', bob: 'member' },
+      isGroup: true,
+      createdBy: 'alice',
+      groupName: 'مجموعة اختبار',
+      lastMessage: '',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(alice, 'conversations/group-1'), {
+      memberIds: ['alice', 'bob'],
+      memberNames: { alice: 'Alice', bob: 'Bob' },
+      memberRoles: { alice: 'owner', bob: 'admin' },
+      isGroup: true,
+      createdBy: 'alice',
+      groupName: 'مجموعة اختبار',
+      lastMessage: '',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(bob, 'conversations/group-1'), {
+      memberIds: ['alice', 'bob'],
+      memberNames: { alice: 'Alice', bob: 'Bob' },
+      memberRoles: { alice: 'owner', bob: 'admin' },
+      isGroup: true,
+      createdBy: 'alice',
+      groupName: 'اسم جديد بواسطة المشرف',
+      lastMessage: '',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(doc(bob, 'conversations/group-1'), {
+      memberIds: ['bob'],
+      memberNames: { bob: 'Bob' },
+      memberRoles: { bob: 'owner' },
+      isGroup: true,
+      createdBy: 'alice',
+      groupName: 'محاولة استيلاء',
+      lastMessage: '',
+      updatedAt: serverTimestamp(),
+    }));
+
     await assertFails(setDoc(doc(alice, 'admins/alice'), { role: 'owner' }));
 
     await assertSucceeds(setDoc(doc(alice, 'posts/post-1'), {
