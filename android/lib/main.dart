@@ -724,9 +724,24 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         )));
       }
       final docs = snapshot.data?.docs ?? [];
+      final ownStories = docs.where((d) => d.data()['authorId'] == widget.uid).toList()
+        ..sort((a, b) {
+          final av = a.data()['createdAt'];
+          final bv = b.data()['createdAt'];
+          if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
+          return 0;
+        });
+      final ownAvatar = ownStories.isNotEmpty
+          ? (ownStories.first.data()['authorAvatarUrl'] ?? '').toString()
+          : '';
       return SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
-        InkWell(onTap: _addStory, child: _story('قصتك', true)),
-        for (final d in docs.where((d) => d.data()['authorId'] != widget.uid)) InkWell(onTap: () => _viewStory(d), child: _story((d.data()['authorName'] ?? 'قصة').toString(), false, avatarUrl: (d.data()['authorAvatarUrl'] ?? '').toString())),
+        InkWell(
+          onTap: ownStories.isEmpty ? _addStory : () => _viewStory(ownStories.first),
+          onLongPress: _addStory,
+          child: _story('قصتك', true, avatarUrl: ownAvatar),
+        ),
+        for (final d in docs.where((d) => d.data()['authorId'] != widget.uid))
+          InkWell(onTap: () => _viewStory(d), child: _story((d.data()['authorName'] ?? 'قصة').toString(), false, avatarUrl: (d.data()['authorAvatarUrl'] ?? '').toString())),
       ]));
     },
   );
