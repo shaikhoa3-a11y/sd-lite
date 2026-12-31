@@ -594,9 +594,12 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         if (ids.contains(person.id)) names[person.id] = (person.data()['displayName'] ?? 'مستخدم').toString();
       }
       final ref = FirebaseFirestore.instance.collection('conversations').doc();
+      final memberRoles = <String, String>{
+        for (final memberId in ids) memberId: memberId == widget.uid ? 'owner' : 'member',
+      };
       await ref.set({
-        'memberIds': ids, 'memberNames': names, 'isGroup': true,
-        'groupName': group['name'], 'createdBy': widget.uid,
+        'memberIds': ids, 'memberNames': names, 'memberRoles': memberRoles,
+        'isGroup': true, 'groupName': group['name'], 'createdBy': widget.uid,
         'lastMessage': '', 'updatedAt': FieldValue.serverTimestamp(),
       });
       if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => GroupChatPage(
@@ -721,9 +724,24 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         )));
       }
       final docs = snapshot.data?.docs ?? [];
+      final ownStories = docs.where((d) => d.data()['authorId'] == widget.uid).toList()
+        ..sort((a, b) {
+          final av = a.data()['createdAt'];
+          final bv = b.data()['createdAt'];
+          if (av is Timestamp && bv is Timestamp) return bv.compareTo(av);
+          return 0;
+        });
+      final ownAvatar = ownStories.isNotEmpty
+          ? (ownStories.first.data()['authorAvatarUrl'] ?? '').toString()
+          : '';
       return SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
-        InkWell(onTap: _addStory, child: _story('قصتك', true)),
-        for (final d in docs.where((d) => d.data()['authorId'] != widget.uid)) InkWell(onTap: () => _viewStory(d), child: _story((d.data()['authorName'] ?? 'قصة').toString(), false, avatarUrl: (d.data()['authorAvatarUrl'] ?? '').toString())),
+        InkWell(
+          onTap: ownStories.isEmpty ? _addStory : () => _viewStory(ownStories.first),
+          onLongPress: _addStory,
+          child: _story('قصتك', true, avatarUrl: ownAvatar),
+        ),
+        for (final d in docs.where((d) => d.data()['authorId'] != widget.uid))
+          InkWell(onTap: () => _viewStory(d), child: _story((d.data()['authorName'] ?? 'قصة').toString(), false, avatarUrl: (d.data()['authorAvatarUrl'] ?? '').toString())),
       ]));
     },
   );
@@ -2636,13 +2654,20 @@ class _GroupChatPageState extends State<GroupChatPage> {
     try {
       final groupSnap = await ref.get();
       final groupData = groupSnap.data() ?? <String, dynamic>{};
-      if (groupData['createdBy'] != widget.myUid) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة المجموعة متاحة لمنشئها حالياً.')));
+      final roles = Map<String, dynamic>.from(groupData['memberRoles'] ?? const {});
+      final isOwner = groupData['createdBy'] == widget.myUid;
+      final isAdmin = roles[widget.myUid] == 'admin';
+      if (!isOwner && !isAdmin) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة المجموعة متاحة للمالك والمشرفين فقط.')));
         return;
       }
       final usersSnap = await FirebaseFirestore.instance.collection('publicProfiles').get();
       final people = usersSnap.docs;
       final selected = <String>{...List<String>.from(groupData['memberIds'] ?? const [])};
+      final selectedAdmins = <String>{
+        for (final entry in roles.entries)
+          if (entry.value == 'admin' && entry.key != widget.myUid) entry.key,
+      };
       final nameController = TextEditingController(text: (groupData['groupName'] ?? currentGroupName).toString());
       final save = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
         builder: (ctx, refresh) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
@@ -2652,12 +2677,27 @@ class _GroupChatPageState extends State<GroupChatPage> {
             const SizedBox(height: 10),
             const Align(alignment: Alignment.centerRight, child: Text('الأعضاء')),
             SizedBox(height: 300, child: ListView(children: [
-              for (final person in people)
+              for (final person in people) ...[
                 CheckboxListTile(
                   value: selected.contains(person.id),
                   title: Text((person.data()['displayName'] ?? 'مستخدم').toString()),
-                  onChanged: person.id == widget.myUid ? null : (v) => refresh(() { if (v == true) { selected.add(person.id); } else { selected.remove(person.id); } }),
+                  onChanged: person.id == widget.myUid ? null : (v) => refresh(() {
+                    if (v == true) { selected.add(person.id); }
+                    else { selected.remove(person.id); selectedAdmins.remove(person.id); }
+                  }),
                 ),
+                if (isOwner && selected.contains(person.id) && person.id != widget.myUid)
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsetsDirectional.only(start: 32),
+                    title: const Text('مشرف مجموعة'),
+                    value: selectedAdmins.contains(person.id),
+                    onChanged: (value) => refresh(() {
+                      if (value) selectedAdmins.add(person.id);
+                      else selectedAdmins.remove(person.id);
+                    }),
+                  ),
+              ],
             ])),
           ])),
           actions: [
@@ -2672,12 +2712,20 @@ class _GroupChatPageState extends State<GroupChatPage> {
         if (selected.contains(person.id)) memberNames[person.id] = (person.data()['displayName'] ?? 'مستخدم').toString();
       }
       memberNames[widget.myUid] = widget.myName;
-      await ref.update({
+      final updatedRoles = <String, String>{
+        for (final memberId in selected)
+          memberId: memberId == (groupData['createdBy'] ?? widget.myUid)
+              ? 'owner'
+              : (selectedAdmins.contains(memberId) ? 'admin' : 'member'),
+      };
+      final changes = <String, dynamic>{
         'groupName': nameController.text.trim(),
         'memberIds': selected.toList(),
         'memberNames': memberNames,
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+      if (isOwner) changes['memberRoles'] = updatedRoles;
+      await ref.update(changes);
       if (mounted) setState(() => currentGroupName = nameController.text.trim());
       nameController.dispose();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحديث المجموعة.')));
